@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d6954">
-  <meta name="description" content="Catatan keuangan pribadi sederhana dengan chat dan neraca rekening.">
+  <meta name="theme-color" content="#111a17">
+  <meta name="description" content="Catatan keuangan pribadi dalam tampilan chat dan neraca rekening.">
   <title>E-Money — Catatan Keuangan</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="data:,">
@@ -13,93 +13,114 @@
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <a class="brand" href="#" aria-label="E-Money">
+      <a class="brand" href="#" aria-label="E-Money Beranda">
         <span class="brand-mark">E</span>
-        <span class="brand-copy"><strong>E-Money</strong><small>CATATAN KEUANGAN</small></span>
+        <span><strong>E-Money</strong><small>PERSONAL LEDGER</small></span>
       </a>
       <div class="header-actions">
         <span class="today-label" id="todayLabel"></span>
-        <button class="backup-button" id="exportBackup" type="button" title="Unduh backup">↓ <span>Backup</span></button>
+        <button class="backup-button" id="exportBackup" type="button">↓ Backup</button>
       </div>
     </header>
 
-    <nav class="account-switcher" id="accountTabs" aria-label="Pilih rekening"></nav>
+    <main class="main-layout">
+      <aside class="left-sidebar panel">
+        <div class="side-heading">
+          <p class="eyebrow">REKENING</p>
+          <h2>Pilih rekening</h2>
+        </div>
+        <nav class="account-list" id="accountTabs" aria-label="Pilih rekening"></nav>
 
-    <main class="workspace">
+        <section class="overall-summary">
+          <div class="section-heading">
+            <div><p class="eyebrow">RINGKASAN UTAMA</p><h2>BCA + BRI</h2></div>
+            <span class="exclude-invest">Invest tidak termasuk</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-card summary-in">
+              <span>Total masuk</span>
+              <strong id="summaryIn">+Rp0</strong>
+            </div>
+            <div class="summary-card summary-out">
+              <span>Total keluar</span>
+              <strong id="summaryOut">−Rp0</strong>
+            </div>
+            <div class="summary-card summary-diff">
+              <span>Selisih masuk-keluar</span>
+              <strong id="summaryDifference">Rp0</strong>
+            </div>
+            <div class="summary-card summary-balance">
+              <span>Sisa saldo BCA + BRI</span>
+              <strong id="summaryBalance">Rp0</strong>
+            </div>
+          </div>
+        </section>
+
+        <details class="invest-history" id="investHistoryDetails">
+          <summary>
+            <span><small>ARSIP</small><strong>Ringkasan Invest</strong></span>
+            <span class="history-chevron">⌄</span>
+          </summary>
+          <div class="invest-archive-list" id="investArchiveSummary">
+            <p class="history-empty">Ringkasan Invest akan tersimpan setelah penutupan periode.</p>
+          </div>
+        </details>
+
+        <div class="side-footer">
+          <div class="schedule-title">PENUTUPAN INVEST</div>
+          <strong>Senin & Kamis · 23.30 WIB</strong>
+          <p id="scheduleStatus">Jadwal berjalan berdasarkan waktu Jakarta.</p>
+          <small>Data tersimpan lokal di perangkat ini.</small>
+        </div>
+      </aside>
+
       <section class="ledger-panel panel">
-        <div class="panel-heading">
+        <div class="ledger-top">
           <div>
-            <p class="eyebrow">NERACA REKENING</p>
+            <p class="eyebrow">NERACA TRANSAKSI</p>
             <h1 id="selectedAccountName">BCA Pribadi</h1>
-            <p class="period-label" id="periodLabel">Ringkasan bulan ini</p>
+            <p id="periodLabel" class="period-label">Saldo berjalan</p>
           </div>
-          <span class="live-indicator"><i></i> Tersimpan lokal</span>
-        </div>
-
-        <div class="summary-strip">
-          <div class="summary-item income-summary">
-            <span>Pemasukan bulan ini</span>
-            <strong id="monthIncome">Rp0</strong>
-          </div>
-          <div class="summary-item expense-summary">
-            <span>Pengeluaran bulan ini</span>
-            <strong id="monthExpense">Rp0</strong>
-          </div>
-          <div class="summary-item balance-summary">
-            <span>Sisa uang</span>
-            <strong id="currentBalance">Rp0</strong>
+          <div class="selected-balance">
+            <span>Saldo rekening</span>
+            <strong id="selectedAccountBalance">Rp0</strong>
           </div>
         </div>
-
-        <div class="ledger-heading">
-          <div><h2>Catatan transaksi</h2><p>Setiap transaksi memperbarui saldo secara otomatis.</p></div>
-          <span id="ledgerCount">0 catatan</span>
-        </div>
-
+        <div class="ledger-count-row"><strong>Catatan transaksi</strong><span id="ledgerCount">0 catatan</span></div>
         <div class="ledger-scroll">
           <table class="ledger-table">
             <thead>
-              <tr>
-                <th scope="col">PEMASUKAN</th>
-                <th scope="col">PENGELUARAN</th>
-                <th scope="col">SISA UANG</th>
-              </tr>
+              <tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SISA UANG</th></tr>
             </thead>
             <tbody id="ledgerRows">
-              <tr><td colspan="3" class="empty-row">Memuat catatan...</td></tr>
+              <tr><td colspan="3" class="empty-row">Memuat neraca...</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="ledger-note">ID transaksi ditampilkan kecil di bawah saldo. Gunakan ID tersebut untuk mengoreksi atau menghapus catatan melalui chat.</p>
+        <p class="ledger-note">Koreksi transaksi lewat chat menggunakan ID kecil di bawah saldo.</p>
       </section>
 
       <section class="chat-panel panel">
         <div class="chat-header">
           <div class="assistant-avatar">E</div>
           <div class="chat-title">
-            <strong>Catatan Keuangan</strong>
-            <span><i></i> Siap mencatat transaksi</span>
+            <strong>Chat Keuangan</strong>
+            <span><i></i> Siap mencatat</span>
           </div>
-          <button class="clear-chat" id="clearChat" type="button">Bersihkan chat</button>
+          <button class="clear-chat" id="clearChat" type="button">Bersihkan</button>
         </div>
-
         <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-
         <div class="chat-compose-area">
           <form class="chat-compose" id="chatForm">
-            <input id="chatInput" type="text" autocomplete="off" maxlength="300" placeholder="bc +200-100..." aria-label="Ketik transaksi" required>
+            <input id="chatInput" type="text" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ketik: bc +200-100" aria-label="Ketik transaksi" required>
             <button type="submit" aria-label="Kirim pesan">➤</button>
           </form>
-          <p class="chat-hint">Singkatan: <b>bc</b> BCA · <b>br</b> BRI · <b>in</b> Invest · bisa dirangkai: <b>bc +200-100</b></p>
+          <p class="chat-hint"><b>bc</b> BCA · <b>br</b> BRI · <b>in</b> Invest</p>
         </div>
       </section>
     </main>
-
-    <footer class="app-footer">
-      <span>Data tersimpan di perangkat ini, tidak dikirim ke server.</span>
-      <span id="scheduleStatus">Penutupan buku Senin & Kamis · 23.30 WIB</span>
-    </footer>
   </div>
+
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="app.js"></script>
   <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
