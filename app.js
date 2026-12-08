@@ -192,7 +192,7 @@
     });
     if (match) return match;
     if (type === "income" && account && (account.type === "investment" || /invest/.test(normalizeText(account.name)))) {
-      return categories.find(category => /investasi pribadi/i.test(category)) || categories.find(category => /invest/i.test(category)) || "Investasi";
+      return categories.find(category => normalizeText(category) === "investasi") || categories.find(category => /investasi pribadi/i.test(category)) || categories.find(category => /invest/i.test(category)) || "Investasi";
     }
     return categories.find(category => normalizeText(category) === "lain-lain") || categories[0] || "Lain-lain";
   }
@@ -959,10 +959,10 @@
   }
 
   function renderAccounts() {
-    const typeNames = { cash: "Tunai", bank: "Bank", ewallet: "E-wallet", savings: "Tabungan", other: "Lainnya" };
-    const symbols = { cash: "◉", bank: "▤", ewallet: "▣", savings: "◇", other: "▣" };
+    const typeNames = { cash: "Tunai", bank: "Bank", ewallet: "E-wallet", savings: "Tabungan", investment: "Investasi", other: "Lainnya" };
+    const symbols = { cash: "◉", bank: "▤", ewallet: "▣", savings: "◇", investment: "◈", other: "▣" };
     $("#accountCards").innerHTML = data.accounts.length ? data.accounts.map(account =>
-      '<article class="account-card"><div class="account-card-head"><span class="account-symbol">' + (symbols[account.type] || "▣") + '</span><span>' + (typeNames[account.type] || "Lainnya") + '</span></div><h3>' + escapeHtml(account.name) + '</h3><div class="account-balance">' + money(accountBalance(account.id)) + '</div><div class="account-sub">Saldo awal ' + money(account.openingBalance) + '</div></article>'
+      '<article class="account-card"><div class="account-card-head"><span class="account-symbol">' + (symbols[account.type] || "▣") + '</span><span>' + (typeNames[account.type] || "Lainnya") + '</span></div><h3>' + escapeHtml(account.name) + '</h3><div class="account-balance">' + money(accountBalance(account.id)) + '</div><div class="account-sub">' + (account.type === "investment" ? "Periode " + (account.periodNumber || 1) + " · saldo awal periode " + money(account.periodOpeningBalance ?? account.openingBalance) : "Saldo awal " + money(account.openingBalance)) + '</div></article>'
     ).join("") : '<div class="empty-state">Belum ada rekening.</div>';
     $("#accountTotals").innerHTML = data.accounts.map(account =>
       '<div class="account-line"><span>' + escapeHtml(account.name) + '</span><strong>' + money(accountBalance(account.id)) + '</strong></div>'
