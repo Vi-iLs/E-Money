@@ -558,6 +558,9 @@
       "Pilih Vivi lalu ketik +340 untuk menghitung Mandiri +455 dan Vivi +230.",
       "Rumus: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); Vivi = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
       "Reset Vivi hanya menghapus catatan hitungan Vivi; rekening bank tidak berubah.",
+      "Pilih Livin lalu ketik +200+500-800; setiap angka disimpan berdampingan dan footer menjumlahkan rentang tanggal yang dipilih.",
+      "Ketik livin +200+500-800 untuk mencatat ke Livin tanpa mengganti pilihan rekening.",
+      "Filter kalender Livin memakai tanggal awal dan akhir. Reset Livin hanya menghapus catatan Livin.",
       "bc in -500  → pindahkan Rp500.000 dari BCA ke Invest",
       "bc in +500  → pindahkan Rp500.000 dari Invest ke BCA",
       "br in -500  → pindahkan Rp500.000 dari BRI ke Invest",
@@ -988,7 +991,7 @@
       bindEvents();
       renderAll();
       if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Pilih rekening di kiri. Gunakan bc, br, in, atau pilih Vivi dan ketik +340 untuk kalkulasi Mandiri/Vivi.");
+        saveChatMessage("assistant", "Pilih rekening di kiri. Gunakan bc, br, in, Vivi, atau Livin. Di Livin, ketik +200+500-800 dan pilih rentang tanggal.");
         await persist(); renderChat();
       }
       window.setInterval(() => processBookkeepingSchedule().catch(error => console.error(error)), 30000);
