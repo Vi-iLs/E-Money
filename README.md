@@ -9,12 +9,17 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - Pintasan rekening: `bc` = BCA Pribadi, `br` = BRI, `in` = Invest.
 - Satu chat dapat berisi beberapa nominal bertanda secara berurutan, misalnya `bc +200-100-50+1000-70`. Setiap nilai menjadi transaksi terpisah dan diproses sesuai urutan.
 - Saldo rekening dihitung otomatis dari saldo awal, transaksi, dan transfer.
+- Pilihan **Vivi** adalah kalkulator catatan pribadi yang terpisah dari semua rekening bank. Nilai Mandiri dan Vivi tidak mengubah saldo BCA, BRI, maupun Invest.
 - Ringkasan kiri menggabungkan transaksi pemasukan dan pengeluaran BCA Pribadi + BRI saja; Invest dan transfer tidak masuk ke total arus kas utama. Sisa saldo gabungan BCA + BRI ditampilkan terpisah.
 
 ## Contoh perintah chat
 - `bc +220` — pemasukan Rp220.000 ke BCA Pribadi.
 - `br -240` — pengeluaran Rp240.000 dari BRI.
 - `in +220` — pemasukan Rp220.000 ke Invest.
+- Pilih tab `Vivi`, lalu ketik `+340` untuk mencatat Mandiri +Rp455.000 dan Vivi +Rp230.000.
+- Rumus Vivi: input × 69; Mandiri = (hasil × 3%) − 250, dibulatkan ke atas ke kelipatan 5; Vivi = hasil × 1%, dibulatkan ke bawah ke kelipatan 5.
+- `+340-100+200` saat tab Vivi dipilih memproses tiga hitungan secara berurutan.
+- Tombol `Reset Vivi` hanya menghapus riwayat kalkulasi Vivi; rekening dan transaksi bank tidak berubah.
 - `bc +200-100-50+1000-70` — lima transaksi masuk/keluar secara berurutan.
 - `pemasukan Gaji BCA +220` — catat pemasukan dengan keterangan Gaji.
 - `pengeluaran Makan BRI -50` — catat pengeluaran dengan keterangan Makan.
