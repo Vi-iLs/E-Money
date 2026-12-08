@@ -336,19 +336,15 @@
     return (number > 0 ? "+" : number < 0 ? "−" : "") + money(Math.abs(number));
   }
   function calculateBcaBriSummary() {
-    const coreIds = new Set(data.accounts.filter(account => ["acc_bca", "acc_bri"].includes(account.id)).map(account => account.id));
+    const coreIds = new Set(["acc_bca", "acc_bri"]);
     let income = 0, expense = 0;
     data.transactions.forEach(tx => {
       const amount = Number(tx.amount || 0);
       if (tx.type === "income" && coreIds.has(tx.accountId)) income += amount;
       else if (tx.type === "expense" && coreIds.has(tx.accountId)) expense += amount;
-      else if (tx.type === "transfer") {
-        const fromCore = coreIds.has(tx.fromAccountId), toCore = coreIds.has(tx.toAccountId);
-        if (!fromCore && toCore) income += amount;
-        if (fromCore && !toCore) expense += amount;
-      }
     });
-    const balance = data.accounts.filter(account => coreIds.has(account.id)).reduce((sum, account) => sum + accountBalance(account.id), 0);
+    const balance = data.accounts.filter(account => coreIds.has(account.id))
+      .reduce((sum, account) => sum + accountBalance(account.id), 0);
     return { income, expense, difference: income - expense, balance };
   }
   function renderBankSummary() {
