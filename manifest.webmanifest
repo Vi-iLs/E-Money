@@ -1,0 +1,11 @@
+{
+  "name": "E-Money — Keuangan Pribadi",
+  "short_name": "E-Money",
+  "description": "Pencatatan keuangan pribadi offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f7f8",
+  "theme_color": "#101923"
+}
