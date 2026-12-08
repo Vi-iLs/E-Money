@@ -293,3 +293,6 @@ html.keyboard-open .app-header{display:none}
   .livin-total-footer strong{font-size:9px}
   .livin-reset{font-size:7px;padding:4px 7px}
 }
+
+.livin-table th:nth-child(1){width:28%}
+.livin-table th:nth-child(2){width:72%}
