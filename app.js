@@ -23,7 +23,6 @@
 
   let db;
   let data;
-  let activeCategoryType = "income";
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -115,12 +114,6 @@
     $("#modalBody").innerHTML = "";
     document.body.style.overflow = "";
   }
-  const accountOptions = selected => data.accounts.map(account =>
-    '<option value="' + escapeHtml(account.id) + '"' + (account.id === selected ? " selected" : "") + ">" + escapeHtml(account.name) + "</option>"
-  ).join("");
-  const categoryOptions = (type, selected) => (data.categories[type] || []).map(category =>
-    '<option value="' + escapeHtml(category) + '"' + (category === selected ? " selected" : "") + ">" + escapeHtml(category) + "</option>"
-  ).join("");
 
   function normalizeText(value) {
     return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
@@ -765,149 +758,6 @@
       '<div class="modal-actions" style="margin-top:16px"><button class="btn btn-secondary" data-close-modal>Tutup</button></div>');
   }
 
-  function transactionForm(type, editId = null) {
-    const current = editId ? data.transactions.find(tx => tx.id === editId && tx.type === type) : null;
-    const isIncome = type === "income";
-    const title = current ? "Edit transaksi" : (isIncome ? "Catat pemasukan" : "Catat pengeluaran");
-    const categories = categoryOptions(type, current?.category || (isIncome ? "Gaji" : "Makanan"));
-    showModal(title, isIncome ? "UANG MASUK" : "UANG KELUAR", `
-      <form id="transactionForm" class="modal-form">
-        <div class="form-grid">
-          <div class="form-field full"><label for="txDescription">Keterangan *</label><input id="txDescription" name="description" placeholder="${isIncome ? "Contoh: Gaji bulan Desember" : "Contoh: Belanja kebutuhan"}" value="${escapeHtml(current?.description || "")}" required maxlength="90"></div>
-          <div class="form-field"><label for="txAmount">Nominal (Rp) *</label><input id="txAmount" name="amount" type="number" min="1" step="1" placeholder="0" value="${current?.amount ?? ""}" required></div>
-          <div class="form-field"><label for="txDate">Tanggal *</label><input id="txDate" name="date" type="date" value="${escapeHtml(current?.date || today())}" required></div>
-          <div class="form-field"><label for="txCategory">Kategori *</label><select id="txCategory" name="category" required>${categories}</select></div>
-          <div class="form-field"><label for="txAccount">Masuk/keluar dari *</label><select id="txAccount" name="accountId" required>${accountOptions(current?.accountId || data.accounts[0]?.id)}</select></div>
-          <div class="form-field full"><label for="txNote">Catatan (opsional)</label><textarea id="txNote" name="note" placeholder="Catatan tambahan...">${escapeHtml(current?.note || "")}</textarea></div>
-        </div>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">${current ? "Simpan perubahan" : "Simpan " + (isIncome ? "pemasukan" : "pengeluaran")}</button></div>
-      </form>`);
-    $("#transactionForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const amount = numberValue(form.get("amount"));
-      if (!Number.isSafeInteger(amount) || amount <= 0) return toast("Masukkan nominal yang valid.", true);
-      const record = {
-        id: current?.id || makeId(), type, description: String(form.get("description")).trim(), amount,
-        date: String(form.get("date")), category: String(form.get("category")),
-        accountId: String(form.get("accountId")), note: String(form.get("note") || "").trim(),
-        createdAt: current?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString()
-      };
-      if (current) Object.assign(current, record); else data.transactions.push(record);
-      await persist(); closeModal(); renderAll(); toast(current ? "Perubahan transaksi disimpan." : "Transaksi berhasil disimpan.");
-    });
-  }
-
-  function transferForm() {
-    if (data.accounts.length < 2) return toast("Tambahkan rekening kedua sebelum melakukan transfer.", true);
-    showModal("Transfer antar rekening", "PERPINDAHAN SALDO", `
-      <form id="transferForm" class="modal-form">
-        <div class="form-grid">
-          <div class="form-field full"><label for="transferAmount">Nominal (Rp) *</label><input id="transferAmount" name="amount" type="number" min="1" step="1" placeholder="0" required></div>
-          <div class="form-field"><label for="fromAccount">Dari rekening *</label><select id="fromAccount" name="fromAccountId" required>${accountOptions(data.accounts[0].id)}</select></div>
-          <div class="form-field"><label for="toAccount">Ke rekening *</label><select id="toAccount" name="toAccountId" required>${accountOptions(data.accounts[1].id)}</select></div>
-          <div class="form-field"><label for="transferDate">Tanggal *</label><input id="transferDate" type="date" name="date" value="${today()}" required></div>
-          <div class="form-field"><label for="transferNote">Catatan</label><input id="transferNote" name="note" placeholder="Opsional"></div>
-        </div>
-        <p class="privacy-note">Transfer hanya memindahkan saldo. Tidak dihitung sebagai pemasukan atau pengeluaran.</p>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan transfer</button></div>
-      </form>`);
-    $("#transferForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const amount = numberValue(form.get("amount"));
-      const fromAccountId = String(form.get("fromAccountId"));
-      const toAccountId = String(form.get("toAccountId"));
-      if (amount <= 0) return toast("Nominal transfer tidak valid.", true);
-      if (fromAccountId === toAccountId) return toast("Rekening asal dan tujuan harus berbeda.", true);
-      data.transactions.push({ id: makeId(), type: "transfer", description: "Transfer " + accountName(fromAccountId) + " → " + accountName(toAccountId), amount, date: String(form.get("date")), category: "Transfer", fromAccountId, toAccountId, note: String(form.get("note") || ""), createdAt: new Date().toISOString() });
-      await persist(); closeModal(); renderAll(); toast("Transfer berhasil dicatat.");
-    });
-  }
-
-  function receivableForm() {
-    if (!data.accounts.length) return toast("Tambahkan rekening terlebih dahulu.", true);
-    showModal("Catat piutang baru", "PINJAMAN DIBERIKAN", `
-      <form id="receivableForm" class="modal-form">
-        <div class="form-grid">
-          <div class="form-field full"><label for="borrower">Nama peminjam *</label><input id="borrower" name="borrower" maxlength="80" placeholder="Nama orang yang meminjam" required></div>
-          <div class="form-field"><label for="principal">Nominal pinjaman (Rp) *</label><input id="principal" name="principal" type="number" min="1" step="1" placeholder="0" required></div>
-          <div class="form-field"><label for="loanDate">Tanggal pinjaman *</label><input id="loanDate" name="date" type="date" value="${today()}" required></div>
-          <div class="form-field"><label for="dueDate">Jatuh tempo</label><input id="dueDate" name="dueDate" type="date"></div>
-          <div class="form-field"><label for="loanAccount">Rekening sumber *</label><select id="loanAccount" name="accountId" required>${accountOptions(data.accounts[0]?.id)}</select></div>
-          <div class="form-field full"><label for="loanNote">Catatan</label><textarea id="loanNote" name="note" placeholder="Kesepakatan atau keterangan pinjaman..."></textarea></div>
-        </div>
-        <p class="privacy-note">Nominal pinjaman akan mengurangi saldo rekening sumber dan dicatat sebagai piutang, bukan pengeluaran konsumtif.</p>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan piutang</button></div>
-      </form>`);
-    $("#receivableForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const principal = numberValue(form.get("principal"));
-      if (principal <= 0) return toast("Nominal pinjaman tidak valid.", true);
-      const receivableId = makeId();
-      const item = { id: receivableId, borrower: String(form.get("borrower")).trim(), principal, date: String(form.get("date")), dueDate: String(form.get("dueDate") || ""), accountId: String(form.get("accountId")), note: String(form.get("note") || "").trim(), payments: [], createdAt: new Date().toISOString() };
-      data.receivables.push(item);
-      data.transactions.push({ id: makeId(), type: "loan", description: "Pinjaman kepada " + item.borrower, amount: principal, date: item.date, category: "Piutang", accountId: item.accountId, receivableId, note: item.note, createdAt: new Date().toISOString() });
-      await persist(); closeModal(); renderAll(); toast("Piutang berhasil dicatat.");
-    });
-  }
-
-  function paymentForm(receivableId) {
-    const item = data.receivables.find(row => row.id === receivableId);
-    if (!item) return;
-    const remaining = receivableRemaining(item);
-    showModal("Tambah pembayaran", "PEMBAYARAN PIUTANG", `
-      <div class="detail-block"><div class="detail-line"><span>Peminjam</span><strong>${escapeHtml(item.borrower)}</strong></div><div class="detail-line"><span>Sisa piutang</span><strong>${money(remaining)}</strong></div></div>
-      <form id="paymentForm" class="modal-form">
-        <div class="form-grid">
-          <div class="form-field full"><label for="paymentAmount">Nominal diterima (Rp) *</label><input id="paymentAmount" name="amount" type="number" min="1" max="${remaining}" step="1" placeholder="Maksimal ${remaining}" required></div>
-          <div class="form-field"><label for="paymentDate">Tanggal diterima *</label><input id="paymentDate" name="date" type="date" value="${today()}" required></div>
-          <div class="form-field"><label for="paymentAccount">Masuk ke rekening *</label><select id="paymentAccount" name="accountId" required>${accountOptions(item.accountId)}</select></div>
-          <div class="form-field full"><label for="paymentNote">Catatan</label><input id="paymentNote" name="note" placeholder="Pembayaran ke-..."></div>
-        </div>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan pembayaran</button></div>
-      </form>`);
-    $("#paymentForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const amount = numberValue(form.get("amount"));
-      if (amount <= 0 || amount > receivableRemaining(item)) return toast("Nominal melebihi sisa piutang.", true);
-      const paymentId = makeId();
-      const txId = makeId();
-      const payment = { id: paymentId, amount, date: String(form.get("date")), accountId: String(form.get("accountId")), note: String(form.get("note") || "").trim(), transactionId: txId };
-      item.payments.push(payment);
-      data.transactions.push({ id: txId, type: "loan_payment", description: "Pembayaran dari " + item.borrower, amount, date: payment.date, category: "Pembayaran piutang", accountId: payment.accountId, receivableId: item.id, paymentId, note: payment.note, createdAt: new Date().toISOString() });
-      await persist(); closeModal(); renderAll(); toast(receivableStatus(item) === "paid" ? "Piutang lunas. Pembayaran berhasil dicatat." : "Pembayaran berhasil dicatat.");
-    });
-  }
-
-  function receivableEditForm(receivableId) {
-    const item = data.receivables.find(row => row.id === receivableId);
-    if (!item) return;
-    const html = '<form id="receivableEditForm" class="modal-form">' +
-      '<div class="form-grid">' +
-      '<div class="form-field full"><label for="editBorrower">Nama peminjam *</label><input id="editBorrower" name="borrower" maxlength="80" value="' + escapeHtml(item.borrower) + '" required></div>' +
-      '<div class="form-field"><label for="editDueDate">Jatuh tempo</label><input id="editDueDate" name="dueDate" type="date" value="' + escapeHtml(item.dueDate || "") + '"></div>' +
-      '<div class="form-field"><label>Tanggal pinjaman</label><input type="text" value="' + formatDate(item.date) + '" disabled></div>' +
-      '<div class="form-field full"><label for="editLoanNote">Catatan</label><textarea id="editLoanNote" name="note">' + escapeHtml(item.note || "") + '</textarea></div>' +
-      '</div><p class="privacy-note">Nominal, rekening sumber, dan riwayat pembayaran tidak diubah di sini agar saldo tetap konsisten.</p>' +
-      '<div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan perubahan</button></div></form>';
-    showModal("Edit data piutang", "UBAH INFORMASI PINJAMAN", html);
-    $("#receivableEditForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      item.borrower = String(form.get("borrower")).trim();
-      item.dueDate = String(form.get("dueDate") || "");
-      item.note = String(form.get("note") || "").trim();
-      data.transactions.filter(tx => tx.receivableId === item.id).forEach(tx => {
-        tx.description = tx.type === "loan" ? "Pinjaman kepada " + item.borrower : "Pembayaran dari " + item.borrower;
-        if (tx.type === "loan") tx.note = item.note;
-      });
-      await persist(); closeModal(); renderAll(); toast("Data piutang diperbarui.");
-    });
-  }
-
   function receivableDetail(receivableId) {
     const item = data.receivables.find(row => row.id === receivableId);
     if (!item) return;
@@ -931,28 +781,6 @@
       <div class="panel-heading"><h2>Riwayat pembayaran</h2><span class="period-chip">${payments.length} pembayaran</span></div>
       <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>REKENING</th><th class="align-right">NOMINAL</th></tr></thead><tbody>${payments.length ? payments.map(payment => '<tr><td>' + formatDate(payment.date) + '</td><td>' + escapeHtml(accountName(payment.accountId)) + '</td><td class="align-right amount-positive">' + money(payment.amount) + '</td></tr>').join("") : '<tr><td colspan="3">Belum ada pembayaran.</td></tr>'}</tbody></table></div>
       <div class="modal-actions" style="margin-top:18px"><button class="btn btn-secondary" data-close-modal>Tutup</button></div>`);
-  }
-
-  function accountForm() {
-    showModal("Tambah rekening", "REKENING & DOMPET", `
-      <form id="accountForm" class="modal-form">
-        <div class="form-grid">
-          <div class="form-field full"><label for="accountName">Nama rekening *</label><input id="accountName" name="name" maxlength="40" placeholder="Contoh: BCA, Dompet, Tabungan" required></div>
-          <div class="form-field"><label for="accountType">Jenis rekening</label><select id="accountType" name="type"><option value="bank">Bank</option><option value="cash">Tunai</option><option value="ewallet">E-wallet</option><option value="savings">Tabungan</option><option value="other">Lainnya</option></select></div>
-          <div class="form-field"><label for="openingBalance">Saldo awal (Rp)</label><input id="openingBalance" name="openingBalance" type="number" min="0" step="1" value="0"></div>
-        </div>
-        <p class="privacy-note">Masukkan saldo saat mulai menggunakan aplikasi. Saldo awal bukan pemasukan, sehingga tidak memengaruhi laporan pemasukan.</p>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan rekening</button></div>
-      </form>`);
-    $("#accountForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const name = String(form.get("name")).trim();
-      if (!name) return toast("Nama rekening wajib diisi.", true);
-      if (data.accounts.some(account => account.name.toLowerCase() === name.toLowerCase())) return toast("Nama rekening sudah digunakan.", true);
-      data.accounts.push({ id: makeId(), name, type: String(form.get("type")), openingBalance: numberValue(form.get("openingBalance")), createdAt: new Date().toISOString() });
-      await persist(); closeModal(); renderAll(); toast("Rekening berhasil ditambahkan.");
-    });
   }
 
   function renderDashboard() {
@@ -1077,23 +905,6 @@
     $("#pageLabel").textContent = labels[page] || "Dashboard";
     $("#sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function deleteTransaction(id) {
-    const tx = data.transactions.find(item => item.id === id);
-    if (!tx || !["income", "expense"].includes(tx.type)) return;
-    if (!confirm("Hapus transaksi ini? Saldo rekening akan dihitung ulang.")) return;
-    data.transactions = data.transactions.filter(item => item.id !== id);
-    await persist(); renderAll(); toast("Transaksi dihapus.");
-  }
-
-  async function removeCategory(index) {
-    const categories = data.categories[activeCategoryType];
-    const name = categories[index];
-    if (!name) return;
-    if (!confirm('Hapus kategori "' + name + '" dari pilihan? Riwayat transaksi lama tetap memakai label ini.')) return;
-    categories.splice(index, 1);
-    await persist(); renderCategories(); toast("Kategori dihapus dari pilihan.");
   }
 
   function exportData() {
