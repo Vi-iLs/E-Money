@@ -49,10 +49,35 @@
     if (!Number.isSafeInteger(amount)) return null;
     return negative ? -amount : amount;
   }
+  function parseSignedAmountSequence(text) {
+    const matches = [...String(text || "").matchAll(/([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)/g)];
+    return matches.map(match => ({
+      token: match[1] + match[2].replace(/\\s/g, ""),
+      amount: parseCommandAmount(match[1] + match[2].replace(/\\s/g, "")),
+      index: match.index,
+      length: match[0].length
+    })).filter(item => item.amount !== null && item.amount !== 0);
+  }
+  function stripSignedAmountSequence(text, matches) {
+    let result = String(text || "");
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const item = matches[i];
+      result = result.slice(0, item.index) + " " + result.slice(item.index + item.length);
+    }
+    return result.replace(/\\s+/g, " ").trim();
+  }
+  function formatTime(value) {
+    if (!value) return "jam tidak tersedia";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "jam tidak tersedia";
+    return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(parsed);
+  }
   function accountAliases(account) {
     const name = normalizeText(account.name), aliases = [name], first = name.split(" ")[0];
     if (first && first.length >= 3 && first !== name) aliases.push(first);
-    if (account.type === "investment" || /invest/.test(name)) aliases.push("invest");
+    if (account.type === "investment" || /invest/.test(name)) aliases.push("invest", "in");
+    if (account.id === "acc_bca" || /bca/.test(name)) aliases.push("bc");
+    if (account.id === "acc_bri" || /^bri$/.test(name)) aliases.push("br");
     return [...new Set(aliases)].sort((a, b) => b.length - a.length);
   }
   function findAccountMentions(text) {
@@ -236,11 +261,11 @@
     const calculated = entries.map(item => { running += item.movement; return { ...item, balance: running }; }).reverse();
     $("#ledgerCount").textContent = entries.length + " catatan";
     $("#ledgerRows").innerHTML = calculated.length ? calculated.map(item => {
-      const tx = item.tx, date = formatShortDate(tx.date), id = String(tx.id || "").slice(0, 8);
+      const tx = item.tx, dateTime = formatShortDate(tx.date) + " · " + formatTime(tx.createdAt), id = String(tx.id || "").slice(0, 8);
       const incomeCell = item.side === "income"
-        ? '<div class="flow-cell income-cell"><small>' + date + '</small><strong>' + escapeHtml(item.label) + '</strong><b>+' + money(tx.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
+        ? '<div class="flow-cell income-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>+' + money(tx.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
       const expenseCell = item.side === "expense"
-        ? '<div class="flow-cell expense-cell"><small>' + date + '</small><strong>' + escapeHtml(item.label) + '</strong><b>−' + money(tx.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
+        ? '<div class="flow-cell expense-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>−' + money(tx.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
       return '<tr><td>' + incomeCell + '</td><td>' + expenseCell + '</td><td class="balance-cell"><strong>' + money(item.balance) + '</strong><small>ID ' + escapeHtml(id) + '</small></td></tr>';
     }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada transaksi di rekening ini.</td></tr>';
   }
@@ -262,8 +287,10 @@
   function buildHelpText() {
     return [
       "Contoh perintah:",
-      "BCA +220  → pemasukan Rp220.000 ke BCA",
-      "BRI -240  → pengeluaran Rp240.000 dari BRI",
+      "bc +220  → pemasukan Rp220.000 ke BCA Pribadi",
+      "br -240  → pengeluaran Rp240.000 dari BRI",
+      "in +220  → pemasukan Rp220.000 ke Invest",
+      "bc +200-100-50  → tiga transaksi dicatat berurutan",
       "pemasukan Gaji BCA +220",
       "pengeluaran Makan BRI -50",
       "transfer BCA ke BRI 300",
@@ -426,17 +453,31 @@
       return "Transfer " + money(amount) + " dari " + from.name + " ke " + to.name + " dicatat.";
     }
 
-    if (signedAmount === null || signedAmount === 0) return "Perintah belum dikenali. Ketik 'bantuan' untuk contoh command.";
-    const mentions = findAccountMentions(textWithoutAmount);
-    if (!mentions.length) return "Sebutkan rekening, misalnya BCA +220 atau BRI -240.";
-    const account = mentions[0].account;
-    const explicitExpense = /^(pengeluaran|keluar|expense|belanja|bayar)\b/.test(normalized);
-    const explicitIncome = /^(pemasukan|pemasuka|pemasukkan|income|masuk)\b/.test(normalized);
-    const type = explicitExpense || (!explicitIncome && signedAmount < 0) ? "expense" : "income";
-    const amount = Math.abs(signedAmount), description = transactionDescription(textWithoutAmount, mentions, type);
-    data.transactions.push({ id: makeId(), type, description, amount, date: today(), accountId: account.id, createdAt: new Date().toISOString() });
+    const sequence = parseSignedAmountSequence(raw);
+    if (!sequence.length) return "Perintah belum dikenali. Gunakan contoh bc +200-100 atau ketik bantuan.";
+    const mentions = findAccountMentions(stripSignedAmountSequence(raw, sequence));
+    const account = mentions.length ? mentions[0].account : selectedAccount();
+    if (!account) return "Pilih rekening terlebih dahulu.";
+    const descriptionText = stripSignedAmountSequence(raw, sequence);
+    const descriptionMentions = findAccountMentions(descriptionText);
+    const description = transactionDescription(descriptionText, descriptionMentions, "income");
+    const baseTime = Date.now();
+    const createdTransactions = sequence.map((item, index) => {
+      const type = item.amount > 0 ? "income" : "expense";
+      const amount = Math.abs(item.amount);
+      const tx = {
+        id: makeId(), type, description: description === "Pemasukan" ? (type === "income" ? "Pemasukan" : "Pengeluaran") : description,
+        amount, date: jakartaDateKey(new Date(baseTime + index)), accountId: account.id,
+        createdAt: new Date(baseTime + index).toISOString()
+      };
+      data.transactions.push(tx);
+      return tx;
+    });
     await persist(); renderAll();
-    return (type === "income" ? "Pemasukan " : "Pengeluaran ") + money(amount) + " dicatat di " + account.name + ". Sisa saldo: " + money(accountBalance(account.id)) + ".";
+    const net = sequence.reduce((sum, item) => sum + item.amount, 0);
+    return createdTransactions.length + " transaksi dicatat ke " + account.name + ". Perubahan bersih: " +
+      (net >= 0 ? "+" : "−") + money(Math.abs(net)) + ". Sisa saldo: " + money(accountBalance(account.id)) + ".";
+
   }
 
   async function submitChat(raw) {
@@ -502,7 +543,17 @@
       if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("#chatForm").requestSubmit(); }
     });
   }
+  function syncVisibleViewport() {
+    const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty("--app-visible-height", Math.round(height) + "px");
+  }
   async function init() {
+    syncVisibleViewport();
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncVisibleViewport);
+      window.visualViewport.addEventListener("scroll", syncVisibleViewport);
+    }
+    window.addEventListener("resize", syncVisibleViewport);
     $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date());
     try {
       if (!("indexedDB" in window)) throw new Error("Browser ini tidak mendukung penyimpanan lokal.");
