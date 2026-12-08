@@ -1,11 +1,11 @@
 {
-  "name": "E-Money — Keuangan Pribadi",
+  "name": "E-Money — Catatan Keuangan",
   "short_name": "E-Money",
-  "description": "Pencatatan keuangan pribadi offline.",
+  "description": "Chat pencatatan keuangan pribadi dan neraca rekening sederhana.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f5f7f8",
-  "theme_color": "#101923"
+  "background_color": "#edf4f0",
+  "theme_color": "#0d6954"
 }
