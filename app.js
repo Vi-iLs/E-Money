@@ -221,6 +221,17 @@
     data.ui ||= { selectedAccountId: "acc_bca" };
     if (!data.accounts.some(account => account.id === data.ui.selectedAccountId)) data.ui.selectedAccountId = data.accounts[0]?.id || "";
   }
+  function nextBookkeepingSlot() {
+    const now = new Date(), startKey = jakartaDateKey(now), [y, m, d] = startKey.split("-").map(Number);
+    for (let index = 0; index < 8; index++) {
+      const date = new Date(Date.UTC(y, m - 1, d + index)), day = date.getUTCDay();
+      if (day !== 1 && day !== 4) continue;
+      const key = date.getUTCFullYear() + "-" + String(date.getUTCMonth() + 1).padStart(2, "0") + "-" + String(date.getUTCDate()).padStart(2, "0");
+      const target = jakartaSlotDate(key);
+      if (target > now) return target;
+    }
+    return null;
+  }
   function investmentAccounts() {
     return data.accounts.filter(account => account.type === "investment" || /invest/.test(normalizeText(account.name)));
   }
