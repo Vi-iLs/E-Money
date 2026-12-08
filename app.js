@@ -720,7 +720,8 @@
     const sequenceLabel = stripSignedAmountSequence(raw, sequence);
     const explicitVivi = /^vivi$/i.test(sequenceLabel);
     if (sequence.length && (isViviSelected() || explicitVivi)) {
-      if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340-200.";
+      if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
+      if (sequence.some(item => item.amount < 0)) return "Input Vivi harus menggunakan nominal positif, misalnya +340. Tombol Reset Vivi digunakan untuk mengosongkan catatan.";
       const baseTime = Date.now();
       const created = sequence.map((item, index) => {
         const calculated = calculateViviAmounts(item.amount);
