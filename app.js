@@ -119,34 +119,36 @@
     '<option value="' + escapeHtml(category) + '"' + (category === selected ? " selected" : "") + ">" + escapeHtml(category) + "</option>"
   ).join("");
 
-  function transactionForm(type) {
+  function transactionForm(type, editId = null) {
+    const current = editId ? data.transactions.find(tx => tx.id === editId && tx.type === type) : null;
     const isIncome = type === "income";
-    const title = isIncome ? "Catat pemasukan" : "Catat pengeluaran";
-    const categories = categoryOptions(type, isIncome ? "Gaji" : "Makanan");
+    const title = current ? "Edit transaksi" : (isIncome ? "Catat pemasukan" : "Catat pengeluaran");
+    const categories = categoryOptions(type, current?.category || (isIncome ? "Gaji" : "Makanan"));
     showModal(title, isIncome ? "UANG MASUK" : "UANG KELUAR", `
       <form id="transactionForm" class="modal-form">
         <div class="form-grid">
-          <div class="form-field full"><label for="txDescription">Keterangan *</label><input id="txDescription" name="description" placeholder="${isIncome ? "Contoh: Gaji bulan Desember" : "Contoh: Belanja kebutuhan"}" required maxlength="90"></div>
-          <div class="form-field"><label for="txAmount">Nominal (Rp) *</label><input id="txAmount" name="amount" type="number" min="1" step="1" placeholder="0" required></div>
-          <div class="form-field"><label for="txDate">Tanggal *</label><input id="txDate" name="date" type="date" value="${today()}" required></div>
+          <div class="form-field full"><label for="txDescription">Keterangan *</label><input id="txDescription" name="description" placeholder="${isIncome ? "Contoh: Gaji bulan Desember" : "Contoh: Belanja kebutuhan"}" value="${escapeHtml(current?.description || "")}" required maxlength="90"></div>
+          <div class="form-field"><label for="txAmount">Nominal (Rp) *</label><input id="txAmount" name="amount" type="number" min="1" step="1" placeholder="0" value="${current?.amount ?? ""}" required></div>
+          <div class="form-field"><label for="txDate">Tanggal *</label><input id="txDate" name="date" type="date" value="${escapeHtml(current?.date || today())}" required></div>
           <div class="form-field"><label for="txCategory">Kategori *</label><select id="txCategory" name="category" required>${categories}</select></div>
-          <div class="form-field"><label for="txAccount">Masuk/keluar dari *</label><select id="txAccount" name="accountId" required>${accountOptions(data.accounts[0]?.id)}</select></div>
-          <div class="form-field full"><label for="txNote">Catatan (opsional)</label><textarea id="txNote" name="note" placeholder="Catatan tambahan..."></textarea></div>
+          <div class="form-field"><label for="txAccount">Masuk/keluar dari *</label><select id="txAccount" name="accountId" required>${accountOptions(current?.accountId || data.accounts[0]?.id)}</select></div>
+          <div class="form-field full"><label for="txNote">Catatan (opsional)</label><textarea id="txNote" name="note" placeholder="Catatan tambahan...">${escapeHtml(current?.note || "")}</textarea></div>
         </div>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan ${isIncome ? "pemasukan" : "pengeluaran"}</button></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">${current ? "Simpan perubahan" : "Simpan " + (isIncome ? "pemasukan" : "pengeluaran")}</button></div>
       </form>`);
     $("#transactionForm").addEventListener("submit", async event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const amount = numberValue(form.get("amount"));
       if (!Number.isSafeInteger(amount) || amount <= 0) return toast("Masukkan nominal yang valid.", true);
-      data.transactions.push({
-        id: makeId(), type, description: String(form.get("description")).trim(), amount,
+      const record = {
+        id: current?.id || makeId(), type, description: String(form.get("description")).trim(), amount,
         date: String(form.get("date")), category: String(form.get("category")),
         accountId: String(form.get("accountId")), note: String(form.get("note") || "").trim(),
-        createdAt: new Date().toISOString()
-      });
-      await persist(); closeModal(); renderAll(); toast("Transaksi berhasil disimpan.");
+        createdAt: current?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString()
+      };
+      if (current) Object.assign(current, record); else data.transactions.push(record);
+      await persist(); closeModal(); renderAll(); toast(current ? "Perubahan transaksi disimpan." : "Transaksi berhasil disimpan.");
     });
   }
 
@@ -338,7 +340,7 @@
     let amountClass = tx.type === "income" || tx.type === "loan_payment" ? "amount-positive" : tx.type === "expense" || tx.type === "loan" ? "amount-negative" : "";
     let prefix = tx.type === "income" || tx.type === "loan_payment" ? "+" : tx.type === "expense" || tx.type === "loan" ? "−" : "";
     let acc = tx.type === "transfer" ? accountName(tx.fromAccountId) + " → " + accountName(tx.toAccountId) : accountName(tx.accountId);
-    const action = withActions ? '<td><div class="row-actions">' + (["income", "expense"].includes(tx.type) ? '<button class="tiny-btn" data-delete-transaction="' + escapeHtml(tx.id) + '">Hapus</button>' : '<span title="Catatan ini terhubung ke piutang/transfer">—</span>') + '</div></td>' : "";
+    const action = withActions ? '<td><div class="row-actions">' + (["income", "expense"].includes(tx.type) ? '<button class="tiny-btn" data-edit-transaction="' + escapeHtml(tx.id) + '" data-edit-type="' + tx.type + '">Edit</button><button class="tiny-btn" data-delete-transaction="' + escapeHtml(tx.id) + '">Hapus</button>' : '<span title="Catatan ini terhubung ke piutang/transfer">—</span>') + '</div></td>' : "";
     return '<tr><td>' + formatDate(tx.date) + '</td><td><strong>' + escapeHtml(tx.description) + '</strong>' + (tx.note ? '<div style="font-size:9px;color:#a0aab1;margin-top:3px">' + escapeHtml(tx.note) + '</div>' : "") + '</td><td><span class="type-pill ' + typeClass + '">' + escapeHtml(tx.category || typeLabel(tx.type)) + '</span></td><td>' + escapeHtml(acc) + '</td><td class="align-right ' + amountClass + '">' + prefix + money(tx.amount) + '</td>' + action + '</tr>';
   }
 
@@ -462,6 +464,8 @@
       if (open) return transactionForm(open.dataset.openTransaction);
       const close = event.target.closest("[data-close-modal]");
       if (close) return closeModal();
+      const editTx = event.target.closest("[data-edit-transaction]");
+      if (editTx) return transactionForm(editTx.dataset.editType, editTx.dataset.editTransaction);
       const pay = event.target.closest("[data-pay]");
       if (pay) return paymentForm(pay.dataset.pay);
       const detail = event.target.closest("[data-detail-receivable]");
