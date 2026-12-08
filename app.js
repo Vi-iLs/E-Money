@@ -133,7 +133,7 @@
     data.transactions.forEach(tx => { delete tx.category; delete tx.receivableId; delete tx.paymentId; });
     delete data.receivables;
     delete data.categories;
-    data.chatLog = (data.chatLog || []).filter(item => !/piutang|pinjam|peminjam|cicilan|pembayaran piutang/i.test(item.text || ""));
+    data.chatLog = (data.chatLog || []).filter(item => !/piutang|pinjam|peminjam|cicilan|pembayaran piutang|kategori|category/i.test(item.text || ""));
     data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
     data.bookkeeping.snapshots ||= [];
     const snapshots = [...data.bookkeeping.snapshots].sort((a, b) => (a.scheduledFor || "").localeCompare(b.scheduledFor || ""));
@@ -148,6 +148,7 @@
       (snapshot.investmentReports || []).forEach(report => {
         const account = data.accounts.find(item => item.id === report.accountId);
         report.transactions = (report.transactions || []).filter(tx => !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId);
+        report.transactions.forEach(tx => { delete tx.category; delete tx.receivableId; delete tx.paymentId; });
         if (!account) return;
         const opening = investmentBalances.has(account.id) ? investmentBalances.get(account.id) : Number(report.openingBalance ?? account.openingBalance ?? 0);
         report.openingBalance = opening;
