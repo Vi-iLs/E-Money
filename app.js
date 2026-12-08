@@ -184,11 +184,11 @@
     cleaned = cleaned.replace(/\s+/g, " ").trim();
     const normalized = normalizeText(text);
     const categories = data.categories[type] || [];
-    const match = [...categories].sort((a, b) => b.length - a.length).find(category => {
+    const exactMatch = categories.find(category => normalizeText(category) === cleaned);
+    const match = exactMatch || [...categories].sort((a, b) => b.length - a.length).find(category => {
       const name = normalizeText(category);
       const words = name.split(" ").filter(word => word.length > 2);
-      return cleaned.includes(name) || words.some(word => cleaned.split(" ").some(token => token.length > 2 && (word.startsWith(token) || token.startsWith(word)))) ||
-        (name.includes("invest") && /\binvest(?:asi)?\b/.test(normalized));
+      return cleaned.includes(name) || words.some(word => cleaned.split(" ").some(token => token.length > 2 && (word.startsWith(token) || token.startsWith(word))));
     });
     if (match) return match;
     if (type === "income" && account && (account.type === "investment" || /invest/.test(normalizeText(account.name)))) {
@@ -414,7 +414,7 @@
         "Belum ada arsip pembukuan. Jadwal berikutnya: Senin atau Kamis pukul 23.00 WIB.";
     }
 
-    const accountAdd = normalized.match(/^rekening\s+(?:tambah|buat|baru)\s+(.+)$/);
+    const accountAdd = raw.match(/^rekening\s+(?:tambah|buat|baru)\s+(.+)$/i);
     if (accountAdd) {
       let tail = accountAdd[1].trim();
       let opening = 0;
