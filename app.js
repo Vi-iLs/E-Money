@@ -356,6 +356,9 @@
       "koreksi transaksi [ID] kategori Makanan",
       "koreksi transaksi [ID] tanggal 2026-12-08",
       "koreksi piutang Andi nominal 550",
+      "koreksi piutang Andi jatuh tempo 2026-12-20",
+      "koreksi pembayaran piutang Andi nominal 80",
+      "hapus pembayaran piutang Andi terakhir",
       "rekening ubah BCA Pribadi menjadi BCA Utama",
       "kategori ubah pemasukan Bonus menjadi Bonus Investasi",
       "hapus transaksi terakhir  |  hapus piutang Andi",
@@ -519,6 +522,66 @@
       data.transactions = data.transactions.filter(tx => tx.id !== target.id);
       await persist(); renderAll();
       return "Transaksi " + target.id.slice(0, 8) + " (" + target.description + ") dihapus melalui chatbot.";
+    }
+
+    if (/^koreksi\s+pembayaran\s+piutang\s+/.test(normalized)) {
+      if (signedAmount === null || signedAmount <= 0) return "Format koreksi pembayaran: koreksi pembayaran piutang Andi nominal 80";
+      const borrower = lowerWithoutAmount.replace(/^koreksi\s+pembayaran\s+piutang\s+/, "").replace(/\s+nominal\s*$/, "").trim();
+      const item = data.receivables.find(row => normalizeText(row.borrower) === borrower);
+      if (!item || !item.payments?.length) return "Riwayat pembayaran piutang tidak ditemukan.";
+      const payment = [...item.payments].sort((a, b) => (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""))[0];
+      const oldAmount = payment.amount;
+      const totalPaidWithout = receivablePaid(item) - oldAmount;
+      if (totalPaidWithout + Math.abs(signedAmount) > item.principal) return "Nominal baru membuat total pembayaran melebihi pokok piutang.";
+      payment.amount = Math.abs(signedAmount);
+      const paymentTx = data.transactions.find(tx => tx.id === payment.transactionId);
+      if (paymentTx) paymentTx.amount = payment.amount;
+      await persist(); renderAll();
+      return "Pembayaran terakhir dari " + item.borrower + " dikoreksi dari " + money(oldAmount) + " menjadi " + money(payment.amount) + ". Sisa piutang: " + money(receivableRemaining(item)) + ".";
+    }
+
+    if (/^hapus\s+pembayaran\s+piutang\s+/.test(normalized)) {
+      const borrower = normalized.replace(/^hapus\s+pembayaran\s+piutang\s+/, "").replace(/\s+terakhir$/, "").trim();
+      const item = data.receivables.find(row => normalizeText(row.borrower) === borrower);
+      if (!item || !item.payments?.length) return "Riwayat pembayaran tidak ditemukan.";
+      const payment = [...item.payments].sort((a, b) => (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""))[0];
+      item.payments = item.payments.filter(row => row.id !== payment.id);
+      data.transactions = data.transactions.filter(tx => tx.id !== payment.transactionId);
+      await persist(); renderAll();
+      return "Pembayaran terakhir dari " + item.borrower + " dihapus. Sisa piutang sekarang " + money(receivableRemaining(item)) + ".";
+    }
+
+    const receivableFieldEdit = raw.match(/^(?:koreksi|ubah)\s+piutang\s+(.+?)\s+(nama|jatuh tempo|catatan|rekening)\s+(.+)$/i);
+    if (receivableFieldEdit) {
+      const borrower = normalizeText(receivableFieldEdit[1]);
+      const field = normalizeText(receivableFieldEdit[2]);
+      const value = receivableFieldEdit[3].trim();
+      const item = data.receivables.find(row => normalizeText(row.borrower) === borrower);
+      if (!item) return "Piutang atas nama " + borrower + " tidak ditemukan.";
+      if (field === "nama") {
+        const oldName = item.borrower;
+        item.borrower = value;
+        data.transactions.filter(tx => tx.receivableId === item.id).forEach(tx => {
+          tx.description = tx.type === "loan" ? "Pinjaman kepada " + value : "Pembayaran dari " + value;
+        });
+        await persist(); renderAll();
+        return "Nama peminjam " + oldName + " diubah menjadi " + value + ".";
+      }
+      if (field === "jatuh tempo") {
+        const parsed = new Date(value + "T00:00:00");
+        if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return "Jatuh tempo harus menggunakan format YYYY-MM-DD.";
+        item.dueDate = value;
+      } else if (field === "catatan") {
+        item.note = value;
+      } else if (field === "rekening") {
+        const mentions = findAccountMentions(value);
+        if (!mentions.length) return "Rekening tujuan tidak ditemukan.";
+        item.accountId = mentions[0].account.id;
+        const loanTx = data.transactions.find(tx => tx.type === "loan" && tx.receivableId === item.id);
+        if (loanTx) loanTx.accountId = item.accountId;
+      }
+      await persist(); renderAll();
+      return "Data piutang " + item.borrower + " berhasil diperbarui.";
     }
 
     if (/^koreksi\s+piutang\s+/.test(normalized)) {
