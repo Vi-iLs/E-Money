@@ -30,7 +30,8 @@
   };
   const accountName = id => data.accounts.find(account => account.id === id)?.name || "Rekening tidak ditemukan";
   const isViviSelected = () => data?.ui?.selectedAccountId === "special:vivi";
-  const selectedAccount = () => isViviSelected() ? null : (data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0]);
+  const isLivinSelected = () => data?.ui?.selectedAccountId === "special:livin";
+  const selectedAccount = () => (isViviSelected() || isLivinSelected()) ? null : (data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0]);
   const escapeRegExp = value => value.replace(/[|\\{}()[\]^$+*?.-]/g, "\\$&");
 
   function normalizeText(value) {
@@ -350,7 +351,8 @@
       escapeHtml(account.name) + (account.type === "investment" ? '<small>INVEST</small>' : "") + '</button>'
     ).join("");
     const vivi = '<button class="account-tab account-tab-vivi ' + (isViviSelected() ? "active" : "") + '" data-account="special:vivi">Vivi <small>HITUNG</small></button>';
-    $("#accountTabs").innerHTML = accounts + vivi;
+    const livin = '<button class="account-tab account-tab-livin ' + (isLivinSelected() ? "active" : "") + '" data-account="special:livin">Livin <small>CATAT</small></button>';
+    $("#accountTabs").innerHTML = accounts + vivi + livin;
   }
   function signedMoney(value) {
     const number = Number(value || 0);
@@ -398,7 +400,28 @@
   }
   function renderSummary() {
     const account = selectedAccount();
-    const resetButton = $("#resetVivi");
+    const resetVivi = $("#resetVivi");
+    const resetLivin = $("#resetLivin");
+    const livinFilter = $("#livinFilterPanel");
+    const livinFooter = $("#livinTotalFooter");
+    if (isLivinSelected()) {
+      const entries = data.livinEntries || [];
+      const total = entries.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      $("#selectedAccountName").textContent = "Livin · Catatan angka";
+      $("#selectedAccountBalance").textContent = signedMoney(total);
+      $("#selectedBalanceLabel").textContent = "Total seluruh catatan";
+      $("#periodLabel").textContent = "Catatan pribadi · tidak terhubung ke rekening bank";
+      resetVivi.hidden = true;
+      resetLivin.hidden = false;
+      resetLivin.disabled = entries.length === 0;
+      livinFilter.hidden = false;
+      livinFooter.hidden = false;
+      syncLivinDateInputs();
+      return;
+    }
+    livinFilter.hidden = true;
+    livinFooter.hidden = true;
+    resetLivin.hidden = true;
     if (isViviSelected()) {
       const entries = data.viviEntries || [];
       const mandiriTotal = entries.reduce((sum, item) => sum + Number(item.mandiriAmount || 0), 0);
@@ -407,11 +430,11 @@
       $("#selectedAccountBalance").textContent = "M " + signedMoney(mandiriTotal) + " · V " + signedMoney(viviTotal);
       $("#selectedBalanceLabel").textContent = "Total akumulasi";
       $("#periodLabel").textContent = "Terpisah dari saldo BCA, BRI, dan Invest";
-      resetButton.hidden = false;
-      resetButton.disabled = entries.length === 0;
+      resetVivi.hidden = false;
+      resetVivi.disabled = entries.length === 0;
       return;
     }
-    if (resetButton) resetButton.hidden = true;
+    if (resetVivi) resetVivi.hidden = true;
     if (!account) return;
     $("#selectedAccountName").textContent = account.name;
     $("#selectedAccountBalance").textContent = money(accountBalance(account.id));
@@ -419,6 +442,42 @@
     $("#periodLabel").textContent = account.type === "investment"
       ? "Periode Invest " + (account.periodNumber || 1) + " · dimulai dari Rp0"
       : "Saldo berjalan · seluruh catatan";
+  }
+  function defaultLivinFromDate() { return today().slice(0,7) + "-01"; }
+  function syncLivinDateInputs() {
+    data.ui ||= {};
+    if (!data.ui.livinDateFrom) data.ui.livinDateFrom = defaultLivinFromDate();
+    if (!data.ui.livinDateTo) data.ui.livinDateTo = today();
+    const from = $("#livinDateFrom"), to = $("#livinDateTo");
+    if (from && from.value !== data.ui.livinDateFrom) from.value = data.ui.livinDateFrom;
+    if (to && to.value !== data.ui.livinDateTo) to.value = data.ui.livinDateTo;
+  }
+  function getLivinFilteredEntries() {
+    const from = data.ui?.livinDateFrom || defaultLivinFromDate();
+    const to = data.ui?.livinDateTo || today();
+    return (data.livinEntries || []).filter(item => item.date >= from && item.date <= to)
+      .sort((a,b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || "").localeCompare(b.createdAt || ""));
+  }
+  function renderLivinLedger() {
+    const entries = getLivinFilteredEntries();
+    $("#ledgerHead").innerHTML = '<tr><th scope="col">TANGGAL / JAM</th><th scope="col">CATATAN</th></tr>';
+    $("#ledgerCount").textContent = entries.length + " catatan";
+    $("#ledgerRows").innerHTML = entries.length ? '<tr><td colspan="2"><div class="livin-entry-grid">' +
+      entries.map(item => {
+        const positive = Number(item.amount || 0) >= 0;
+        return '<article class="livin-entry ' + (positive ? "is-positive" : "is-negative") + '">' +
+          '<small>' + formatShortDate(item.date) + ' · ' + formatTime(item.createdAt) + '</small>' +
+          '<strong>' + signedMoney(item.amount) + '</strong></article>';
+      }).join("") + '</div></td></tr>' :
+      '<tr><td colspan="2" class="empty-row">Tidak ada catatan pada rentang tanggal ini.</td></tr>';
+    const total = entries.reduce((sum,item) => sum + Number(item.amount || 0),0);
+    const incoming = entries.filter(item => item.amount > 0).reduce((sum,item) => sum + item.amount,0);
+    const outgoing = entries.filter(item => item.amount < 0).reduce((sum,item) => sum + Math.abs(item.amount),0);
+    $("#livinFooterCount").textContent = entries.length + " catatan";
+    $("#livinFooterIn").textContent = signedMoney(incoming);
+    $("#livinFooterOut").textContent = signedMoney(-outgoing);
+    $("#livinFooterNet").textContent = signedMoney(total);
+    $("#livinFooterNet").className = total >= 0 ? "livin-total-net positive" : "livin-total-net negative";
   }
   function renderViviLedger() {
     const entries = [...(data.viviEntries || [])].sort((a, b) =>
@@ -442,6 +501,7 @@
     }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada hitungan Vivi. Ketik +340 di chat.</td></tr>';
   }
   function renderLedger() {
+    if (isLivinSelected()) { renderLivinLedger(); return; }
     if (isViviSelected()) { renderViviLedger(); return; }
     $("#ledgerHead").innerHTML = '<tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SISA UANG</th></tr>';
     const account = selectedAccount();
@@ -719,6 +779,25 @@
     const sequence = parseSignedAmountSequence(raw);
     const sequenceLabel = stripSignedAmountSequence(raw, sequence);
     const explicitVivi = /^vivi$/i.test(sequenceLabel);
+    const explicitLivin = /^livin$/i.test(sequenceLabel);
+    if (sequence.length && (isLivinSelected() || explicitLivin)) {
+      if (sequenceLabel && !explicitLivin) return "Saat mode Livin, masukkan angka bertanda saja, misalnya +200+500-800.";
+      const baseTime = Date.now();
+      const created = sequence.map((item,index) => {
+        const timestamp = new Date(baseTime + index);
+        const entry = {
+          id: makeId(), amount: item.amount,
+          date: jakartaDateKey(timestamp), createdAt: timestamp.toISOString()
+        };
+        data.livinEntries ||= [];
+        data.livinEntries.push(entry);
+        return entry;
+      });
+      await persist(); renderAll();
+      const total = created.reduce((sum,item) => sum + Number(item.amount || 0),0);
+      return created.length + " catatan Livin disimpan: " + created.map(item => signedMoney(item.amount)).join(", ") +
+        ". Total rangkaian: " + signedMoney(total) + ".";
+    }
     if (sequence.length && (isViviSelected() || explicitVivi)) {
       if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
       if (sequence.some(item => item.amount < 0)) return "Input Vivi harus menggunakan nominal positif, misalnya +340. Tombol Reset Vivi digunakan untuk mengosongkan catatan.";
@@ -779,7 +858,7 @@
 
   function exportData() {
     const backup = { app: "E-Money", schemaVersion: 4, exportedAt: new Date().toISOString(), data: {
-      accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
+      accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], livinEntries: data.livinEntries || [], chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
     } };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob), link = document.createElement("a");
@@ -827,6 +906,24 @@
       renderAll();
       toast("Catatan Vivi sudah direset. Rekening bank tidak berubah.");
     });
+    $("#resetLivin").addEventListener("click", async () => {
+      if (!(data.livinEntries || []).length) return;
+      if (!window.confirm("Reset semua catatan Livin? Data rekening dan catatan Vivi tidak akan berubah.")) return;
+      data.livinEntries = [];
+      await persist();
+      renderAll();
+      toast("Semua catatan Livin sudah direset.");
+    });
+    $("#livinDateFrom").addEventListener("change", async event => {
+      data.ui.livinDateFrom = event.target.value || defaultLivinFromDate();
+      if (data.ui.livinDateTo < data.ui.livinDateFrom) data.ui.livinDateTo = data.ui.livinDateFrom;
+      await persist(); renderAll();
+    });
+    $("#livinDateTo").addEventListener("change", async event => {
+      data.ui.livinDateTo = event.target.value || today();
+      if (data.ui.livinDateTo < data.ui.livinDateFrom) data.ui.livinDateFrom = data.ui.livinDateTo;
+      await persist(); renderAll();
+    });
     $("#chatForm").addEventListener("submit", event => { event.preventDefault(); submitChat($("#chatInput").value); });
     $("#clearChat").addEventListener("click", async () => {
       data.chatLog = [];
@@ -859,7 +956,7 @@
       await openDatabase(); data = await readState();
       if (!data) data = structuredClone(DEFAULT_DATA);
       data.accounts ||= structuredClone(DEFAULT_DATA.accounts);
-      data.transactions ||= []; data.chatLog ||= []; data.viviEntries ||= [];
+      data.transactions ||= []; data.chatLog ||= []; data.viviEntries ||= []; data.livinEntries ||= [];
       data.ui ||= { selectedAccountId: "acc_bca" };
       data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
       data.bookkeeping.snapshots ||= [];
