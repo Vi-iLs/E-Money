@@ -100,6 +100,7 @@
       if (tx.type === "expense" && tx.accountId === id) return balance - Number(tx.amount || 0);
       if (tx.type === "transfer" && tx.fromAccountId === id) return balance - Number(tx.amount || 0);
       if (tx.type === "transfer" && tx.toAccountId === id) return balance + Number(tx.amount || 0);
+      if (tx.type === "investment_reset" && tx.accountId === id) return balance + Number(tx.delta || 0);
       return balance;
     }, 0);
   }
@@ -110,6 +111,7 @@
     if (tx.type === "expense" && tx.accountId === accountId) return -Number(tx.amount || 0);
     if (tx.type === "transfer" && tx.fromAccountId === accountId) return -Number(tx.amount || 0);
     if (tx.type === "transfer" && tx.toAccountId === accountId) return Number(tx.amount || 0);
+    if (tx.type === "investment_reset" && tx.accountId === accountId) return Number(tx.delta || 0);
     return 0;
   }
   function accountBalanceAt(accountId, cutoffISO) {
@@ -126,9 +128,12 @@
     const [year, month, day] = dateKey.split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, day, 16, 30, 0));
   }
-  function createBookkeepingSnapshot(slotDate) {
+  function createBookkeepingSnapshot(slotDate, kind = "scheduled") {
     const cutoffISO = slotDate.toISOString(), dateKey = jakartaDateKey(slotDate);
-    const accountBalances = data.accounts.map(account => ({ accountId: account.id, name: account.name, type: account.type, balance: accountBalanceAt(account.id, cutoffISO) }));
+    const accountBalances = data.accounts.map(account => ({
+      accountId: account.id, name: account.name, type: account.type,
+      balance: accountBalanceAt(account.id, cutoffISO)
+    }));
     const totalBalance = accountBalances.reduce((sum, account) => sum + account.balance, 0);
     const investmentReports = [];
     data.accounts.filter(account => account.type === "investment" || /invest/.test(normalizeText(account.name))).forEach(account => {
@@ -136,43 +141,67 @@
       const periodStartAt = account.periodStartAt || account.createdAt || cutoffISO;
       const periodTransactions = data.transactions.filter(tx => {
         const stamp = tx.createdAt || (tx.date ? tx.date + "T00:00:00.000Z" : "");
-        return stamp > periodStartAt && stamp <= cutoffISO && (tx.accountId === account.id || tx.fromAccountId === account.id || tx.toAccountId === account.id);
-      }).map(tx => ({ id: tx.id, date: tx.date, type: tx.type, description: tx.description, amount: tx.amount, accountId: tx.accountId, fromAccountId: tx.fromAccountId, toAccountId: tx.toAccountId }));
-      const sumType = (type, field) => periodTransactions.filter(tx => tx.type === type && tx[field] === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-      const movement = periodTransactions.reduce((sum, tx) => sum + accountMovementAt(account.id, tx, cutoffISO), 0);
+        return stamp > periodStartAt && stamp <= cutoffISO &&
+          (tx.accountId === account.id || tx.fromAccountId === account.id || tx.toAccountId === account.id);
+      }).map(tx => ({
+        id: tx.id, date: tx.date, type: tx.type, description: tx.description,
+        amount: tx.amount, delta: tx.delta, accountId: tx.accountId,
+        fromAccountId: tx.fromAccountId, toAccountId: tx.toAccountId, createdAt: tx.createdAt
+      }));
+      const sumType = (type, field) => periodTransactions
+        .filter(tx => tx.type === type && tx[field] === account.id)
+        .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      const income = sumType("income", "accountId");
+      const expense = sumType("expense", "accountId");
+      const transferIn = sumType("transfer", "toAccountId");
+      const transferOut = sumType("transfer", "fromAccountId");
+      const closingBalance = accountBalanceAt(account.id, cutoffISO);
       investmentReports.push({
-        accountId: account.id, accountName: account.name, periodNumber: account.periodNumber || 1, periodStartAt, periodEndAt: cutoffISO,
-        openingBalance, closingBalance: accountBalanceAt(account.id, cutoffISO), income: sumType("income", "accountId"), expense: sumType("expense", "accountId"),
-        transferIn: sumType("transfer", "toAccountId"), transferOut: sumType("transfer", "fromAccountId"), netMovement: movement, transactions: periodTransactions
+        accountId: account.id, accountName: account.name, periodNumber: account.periodNumber || 1,
+        periodStartAt, periodEndAt: cutoffISO, openingBalance, closingBalance,
+        income, expense, transferIn, transferOut,
+        totalIn: income + transferIn, totalOut: expense + transferOut,
+        netMovement: closingBalance - openingBalance, transactions: periodTransactions
       });
-      account.periodStartAt = cutoffISO;
-      account.periodOpeningBalance = accountBalanceAt(account.id, cutoffISO);
-      account.periodNumber = (account.periodNumber || 1) + 1;
     });
     const income = data.transactions.filter(tx => tx.date === dateKey && tx.type === "income").reduce((sum, tx) => sum + tx.amount, 0);
     const expense = data.transactions.filter(tx => tx.date === dateKey && tx.type === "expense").reduce((sum, tx) => sum + tx.amount, 0);
-    data.bookkeeping.snapshots.push({ id: makeId(), date: dateKey, scheduledFor: cutoffISO, createdAt: new Date().toISOString(), totalBalance, accountBalances, incomeOnDate: income, expenseOnDate: expense, investmentReports });
+    data.bookkeeping.snapshots.push({
+      id: makeId(), date: dateKey, scheduledFor: cutoffISO, createdAt: new Date().toISOString(),
+      kind, title: kind === "migration" ? "Saldo Invest sebelum reset awal" : "Penutupan periode Invest",
+      totalBalance, accountBalances, incomeOnDate: income, expenseOnDate: expense, investmentReports
+    });
   }
   function cleanOldPiutangData() {
-    data.transactions = (data.transactions || []).filter(tx => !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId);
+    data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
+    data.bookkeeping.snapshots ||= [];
+    if (data.bookkeeping.noReceivablesMigrationDone) return;
+    data.transactions = (data.transactions || []).filter(tx =>
+      !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId
+    );
     data.transactions.forEach(tx => { delete tx.category; delete tx.receivableId; delete tx.paymentId; });
     delete data.receivables;
     delete data.categories;
-    data.chatLog = (data.chatLog || []).filter(item => !/piutang|pinjam|peminjam|cicilan|pembayaran piutang|kategori|category/i.test(item.text || ""));
-    data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
-    data.bookkeeping.snapshots ||= [];
+    data.chatLog = (data.chatLog || []).filter(item =>
+      !/piutang|pinjam|peminjam|cicilan|pembayaran piutang|kategori|category/i.test(item.text || "")
+    );
     const snapshots = [...data.bookkeeping.snapshots].sort((a, b) => (a.scheduledFor || "").localeCompare(b.scheduledFor || ""));
     const investmentBalances = new Map();
     snapshots.forEach(snapshot => {
       const cutoff = snapshot.scheduledFor || new Date((snapshot.date || today()) + "T16:30:00+07:00").toISOString();
-      snapshot.accountBalances = data.accounts.map(account => ({ accountId: account.id, name: account.name, type: account.type, balance: accountBalanceAt(account.id, cutoff) }));
+      snapshot.accountBalances = data.accounts.map(account => ({
+        accountId: account.id, name: account.name, type: account.type,
+        balance: accountBalanceAt(account.id, cutoff)
+      }));
       snapshot.totalBalance = snapshot.accountBalances.reduce((sum, item) => sum + item.balance, 0);
       delete snapshot.totalOutstandingReceivables;
       snapshot.incomeOnDate = data.transactions.filter(tx => tx.date === snapshot.date && tx.type === "income").reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       snapshot.expenseOnDate = data.transactions.filter(tx => tx.date === snapshot.date && tx.type === "expense").reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       (snapshot.investmentReports || []).forEach(report => {
         const account = data.accounts.find(item => item.id === report.accountId);
-        report.transactions = (report.transactions || []).filter(tx => !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId);
+        report.transactions = (report.transactions || []).filter(tx =>
+          !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId
+        );
         report.transactions.forEach(tx => { delete tx.category; delete tx.receivableId; delete tx.paymentId; });
         if (!account) return;
         const opening = investmentBalances.has(account.id) ? investmentBalances.get(account.id) : Number(report.openingBalance ?? account.openingBalance ?? 0);
@@ -183,22 +212,78 @@
         report.transferOut = report.transactions.filter(tx => tx.type === "transfer" && tx.fromAccountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
         report.netMovement = report.income - report.expense + report.transferIn - report.transferOut;
         report.closingBalance = opening + report.netMovement;
+        report.totalIn = report.income + report.transferIn;
+        report.totalOut = report.expense + report.transferOut;
         investmentBalances.set(account.id, report.closingBalance);
       });
     });
+    data.bookkeeping.noReceivablesMigrationDone = true;
     data.ui ||= { selectedAccountId: "acc_bca" };
     if (!data.accounts.some(account => account.id === data.ui.selectedAccountId)) data.ui.selectedAccountId = data.accounts[0]?.id || "";
   }
-  function nextBookkeepingSlot() {
-    const now = new Date(), startKey = jakartaDateKey(now), [y, m, d] = startKey.split("-").map(Number);
-    for (let index = 0; index < 8; index++) {
-      const date = new Date(Date.UTC(y, m - 1, d + index)), day = date.getUTCDay();
-      if (day !== 1 && day !== 4) continue;
-      const key = date.getUTCFullYear() + "-" + String(date.getUTCMonth() + 1).padStart(2, "0") + "-" + String(date.getUTCDate()).padStart(2, "0");
-      const slot = jakartaSlotDate(key);
-      if (slot > now) return slot;
+  function investmentAccounts() {
+    return data.accounts.filter(account => account.type === "investment" || /invest/.test(normalizeText(account.name)));
+  }
+  function resetInvestAccountsAt(slotDate) {
+    const cutoffISO = slotDate.toISOString();
+    data.bookkeeping.investmentResetSlots ||= [];
+    if (data.bookkeeping.investmentResetSlots.includes(cutoffISO)) return false;
+    const dateKey = jakartaDateKey(slotDate);
+    investmentAccounts().forEach(account => {
+      const closingBalance = accountBalanceAt(account.id, cutoffISO);
+      if (Math.abs(closingBalance) > 0.000001) {
+        data.transactions.push({
+          id: makeId(), type: "investment_reset", description: "Penutupan periode · saldo kembali 0",
+          amount: Math.abs(closingBalance), delta: -closingBalance, date: dateKey, accountId: account.id,
+          createdAt: cutoffISO, note: "Saldo Invest tidak dibawa ke periode berikutnya."
+        });
+      }
+      account.periodStartAt = cutoffISO;
+      account.periodOpeningBalance = 0;
+      account.periodNumber = (account.periodNumber || 1) + 1;
+    });
+    data.bookkeeping.investmentResetSlots.push(cutoffISO);
+    data.bookkeeping.investResetModel = 1;
+    return true;
+  }
+  async function initializeInvestmentResetModel() {
+    data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
+    data.bookkeeping.snapshots ||= [];
+    if (data.bookkeeping.investResetModel) return;
+    const accounts = investmentAccounts();
+    if (!accounts.length) {
+      data.bookkeeping.investResetModel = 1;
+      await persist();
+      return;
     }
-    return null;
+    if (data.transactions.some(tx => tx.type === "investment_reset")) {
+      data.bookkeeping.investResetModel = 1;
+      accounts.forEach(account => {
+        account.periodOpeningBalance = 0;
+        account.periodStartAt ||= new Date().toISOString();
+        account.periodNumber ||= 1;
+      });
+      await persist();
+      return;
+    }
+    const investIds = new Set(accounts.map(account => account.id));
+    const hasHistory = data.transactions.some(tx =>
+      investIds.has(tx.accountId) || investIds.has(tx.fromAccountId) || investIds.has(tx.toAccountId)
+    ) || accounts.some(account => Math.abs(accountBalance(account.id)) > 0.000001);
+    const now = new Date();
+    if (hasHistory) {
+      createBookkeepingSnapshot(now, "migration");
+      resetInvestAccountsAt(now);
+    } else {
+      accounts.forEach(account => {
+        account.periodStartAt = now.toISOString();
+        account.periodOpeningBalance = 0;
+        account.periodNumber ||= 1;
+      });
+      data.bookkeeping.investResetModel = 1;
+      data.bookkeeping.investmentResetSlots ||= [];
+    }
+    await persist();
   }
   async function processBookkeepingSchedule() {
     if (!data) return;
@@ -212,8 +297,12 @@
         const d = new Date(cursor), weekday = d.getUTCDay();
         if (weekday !== 1 && weekday !== 4) continue;
         const key = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
-        const slot = jakartaSlotDate(key);
-        if (slot > lastChecked && slot <= now && !data.bookkeeping.snapshots.some(snapshot => snapshot.scheduledFor === slot.toISOString())) createBookkeepingSnapshot(slot);
+        const slot = jakartaSlotDate(key), slotISO = slot.toISOString();
+        if (slot > lastChecked && slot <= now) {
+          const already = data.bookkeeping.snapshots.some(snapshot => snapshot.scheduledFor === slotISO);
+          if (!already) createBookkeepingSnapshot(slot, "scheduled");
+          resetInvestAccountsAt(slot);
+        }
       }
     }
     data.bookkeeping.lastCheckedAt = now.toISOString();
@@ -231,30 +320,73 @@
       escapeHtml(account.name) + (account.type === "investment" ? '<small>INVEST</small>' : "") + '</button>'
     ).join("");
   }
+  function signedMoney(value) {
+    const number = Number(value || 0);
+    return (number > 0 ? "+" : number < 0 ? "−" : "") + money(Math.abs(number));
+  }
+  function calculateBcaBriSummary() {
+    const coreIds = new Set(data.accounts.filter(account => ["acc_bca", "acc_bri"].includes(account.id)).map(account => account.id));
+    let income = 0, expense = 0;
+    data.transactions.forEach(tx => {
+      const amount = Number(tx.amount || 0);
+      if (tx.type === "income" && coreIds.has(tx.accountId)) income += amount;
+      else if (tx.type === "expense" && coreIds.has(tx.accountId)) expense += amount;
+      else if (tx.type === "transfer") {
+        const fromCore = coreIds.has(tx.fromAccountId), toCore = coreIds.has(tx.toAccountId);
+        if (!fromCore && toCore) income += amount;
+        if (fromCore && !toCore) expense += amount;
+      }
+    });
+    const balance = data.accounts.filter(account => coreIds.has(account.id)).reduce((sum, account) => sum + accountBalance(account.id), 0);
+    return { income, expense, difference: income - expense, balance };
+  }
+  function renderBankSummary() {
+    const summary = calculateBcaBriSummary();
+    $("#summaryIn").textContent = signedMoney(summary.income);
+    $("#summaryOut").textContent = signedMoney(-summary.expense);
+    $("#summaryDifference").textContent = signedMoney(summary.difference);
+    $("#summaryBalance").textContent = signedMoney(summary.balance);
+  }
+  function renderInvestHistory() {
+    const rows = [...(data.bookkeeping?.snapshots || [])]
+      .sort((a, b) => (b.scheduledFor || "").localeCompare(a.scheduledFor || ""))
+      .flatMap(snapshot => (snapshot.investmentReports || []).map(report => ({ snapshot, report })));
+    $("#investArchiveSummary").innerHTML = rows.length ? rows.map(({snapshot,report}) => {
+      const incoming = Number(report.totalIn ?? (report.income || 0) + (report.transferIn || 0));
+      const outgoing = Number(report.totalOut ?? (report.expense || 0) + (report.transferOut || 0));
+      const label = snapshot.kind === "migration" ? "Saldo sebelum reset" : "Tutup " + formatDate(snapshot.date);
+      return '<article class="history-item">' +
+        '<div class="history-item-head"><strong>' + escapeHtml(label) + '</strong><small>' + formatDate(snapshot.date) + ' · ' + formatTime(snapshot.scheduledFor || snapshot.createdAt) + '</small></div>' +
+        '<div class="history-values"><span>Masuk <b class="positive">' + signedMoney(incoming) + '</b></span>' +
+        '<span>Keluar <b class="negative">' + signedMoney(-outgoing) + '</b></span>' +
+        '<span>Sisa <b>' + signedMoney(report.closingBalance) + '</b></span></div></article>';
+    }).join("") : '<p class="history-empty">Ringkasan Invest akan muncul setelah penutupan periode pertama.</p>';
+  }
   function renderSummary() {
     const account = selectedAccount();
     if (!account) return;
-    const rows = data.transactions.filter(tx => tx.date && tx.date.startsWith(currentMonth()));
-    const income = rows.filter(tx => tx.type === "income" && tx.accountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-    const expense = rows.filter(tx => tx.type === "expense" && tx.accountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
     $("#selectedAccountName").textContent = account.name;
-    $("#monthIncome").textContent = money(income);
-    $("#monthExpense").textContent = money(expense);
-    $("#currentBalance").textContent = money(accountBalance(account.id));
-    $("#periodLabel").textContent = "Ringkasan " + new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date());
+    $("#selectedAccountBalance").textContent = money(accountBalance(account.id));
+    $("#periodLabel").textContent = account.type === "investment"
+      ? "Periode Invest " + (account.periodNumber || 1) + " · dimulai dari Rp0"
+      : "Saldo berjalan · seluruh catatan";
   }
   function renderLedger() {
     const account = selectedAccount();
     if (!account) {
-      $("#ledgerRows").innerHTML = '<tr><td colspan="3" class="empty-row">Belum ada rekening. Tambahkan lewat chat.</td></tr>';
+      $("#ledgerRows").innerHTML = '<tr><td colspan="3" class="empty-row">Belum ada rekening.</td></tr>';
       return;
     }
     const entries = [];
     data.transactions.forEach(tx => {
-      if (tx.type === "income" && tx.accountId === account.id) entries.push({ tx, side: "income", movement: Number(tx.amount || 0), label: tx.description || "Pemasukan" });
-      else if (tx.type === "expense" && tx.accountId === account.id) entries.push({ tx, side: "expense", movement: -Number(tx.amount || 0), label: tx.description || "Pengeluaran" });
-      else if (tx.type === "transfer" && tx.fromAccountId === account.id) entries.push({ tx, side: "expense", movement: -Number(tx.amount || 0), label: "Transfer ke " + accountName(tx.toAccountId) });
-      else if (tx.type === "transfer" && tx.toAccountId === account.id) entries.push({ tx, side: "income", movement: Number(tx.amount || 0), label: "Transfer dari " + accountName(tx.fromAccountId) });
+      if (tx.type === "income" && tx.accountId === account.id) entries.push({ tx, side: "income", movement: Number(tx.amount || 0), amount: Number(tx.amount || 0), label: tx.description || "Pemasukan" });
+      else if (tx.type === "expense" && tx.accountId === account.id) entries.push({ tx, side: "expense", movement: -Number(tx.amount || 0), amount: Number(tx.amount || 0), label: tx.description || "Pengeluaran" });
+      else if (tx.type === "transfer" && tx.fromAccountId === account.id) entries.push({ tx, side: "expense", movement: -Number(tx.amount || 0), amount: Number(tx.amount || 0), label: "Transfer ke " + accountName(tx.toAccountId) });
+      else if (tx.type === "transfer" && tx.toAccountId === account.id) entries.push({ tx, side: "income", movement: Number(tx.amount || 0), amount: Number(tx.amount || 0), label: "Transfer dari " + accountName(tx.fromAccountId) });
+      else if (tx.type === "investment_reset" && tx.accountId === account.id) {
+        const delta = Number(tx.delta || 0);
+        entries.push({ tx, side: delta < 0 ? "expense" : "income", movement: delta, amount: Math.abs(delta), label: "Penutupan periode · reset ke 0" });
+      }
     });
     entries.sort((a, b) => (a.tx.date || "").localeCompare(b.tx.date || "") || (a.tx.createdAt || "").localeCompare(b.tx.createdAt || ""));
     let running = Number(account.openingBalance || 0);
@@ -263,9 +395,9 @@
     $("#ledgerRows").innerHTML = calculated.length ? calculated.map(item => {
       const tx = item.tx, dateTime = formatShortDate(tx.date) + " · " + formatTime(tx.createdAt), id = String(tx.id || "").slice(0, 8);
       const incomeCell = item.side === "income"
-        ? '<div class="flow-cell income-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>+' + money(tx.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
+        ? '<div class="flow-cell income-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>+' + money(item.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
       const expenseCell = item.side === "expense"
-        ? '<div class="flow-cell expense-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>−' + money(tx.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
+        ? '<div class="flow-cell expense-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>−' + money(item.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
       return '<tr><td>' + incomeCell + '</td><td>' + expenseCell + '</td><td class="balance-cell"><strong>' + money(item.balance) + '</strong><small>ID ' + escapeHtml(id) + '</small></td></tr>';
     }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada transaksi di rekening ini.</td></tr>';
   }
@@ -283,7 +415,7 @@
     data.chatLog.push({ role, text: String(text), at: new Date().toISOString() });
     if (data.chatLog.length > 100) data.chatLog = data.chatLog.slice(-100);
   }
-  function renderAll() { renderAccountTabs(); renderSummary(); renderLedger(); renderChat(); renderScheduleStatus(); }
+  function renderAll() { renderAccountTabs(); renderBankSummary(); renderInvestHistory(); renderSummary(); renderLedger(); renderChat(); renderScheduleStatus(); }
   function buildHelpText() {
     return [
       "Contoh perintah:",
@@ -585,12 +717,16 @@
         }
       });
       cleanOldPiutangData();
-      await persist(); bindEvents(); renderAll();
+      await persist();
+      await processBookkeepingSchedule();
+      await initializeInvestmentResetModel();
+      await persist();
+      bindEvents();
+      renderAll();
       if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Halo. Pilih rekening di bagian atas, lalu catat transaksi di sini. Contoh: BCA +220 atau pengeluaran Makan BRI -50. Ketik bantuan untuk melihat perintah.");
+        saveChatMessage("assistant", "Pilih rekening di kiri. Contoh: bc +200-100 untuk BCA, br -50 untuk BRI, atau in +220 untuk Invest.");
         await persist(); renderChat();
       }
-      await processBookkeepingSchedule();
       window.setInterval(() => processBookkeepingSchedule().catch(error => console.error(error)), 30000);
     } catch (error) {
       console.error(error);
