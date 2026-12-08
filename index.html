@@ -82,14 +82,15 @@
             <p id="periodLabel" class="period-label">Saldo berjalan</p>
           </div>
           <div class="selected-balance">
-            <span>Saldo rekening</span>
+            <span id="selectedBalanceLabel">Saldo rekening</span>
             <strong id="selectedAccountBalance">Rp0</strong>
+            <button id="resetVivi" class="vivi-reset" type="button" hidden>Reset Vivi</button>
           </div>
         </div>
         <div class="ledger-count-row"><strong>Catatan transaksi</strong><span id="ledgerCount">0 catatan</span></div>
         <div class="ledger-scroll">
           <table class="ledger-table">
-            <thead>
+            <thead id="ledgerHead">
               <tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SISA UANG</th></tr>
             </thead>
             <tbody id="ledgerRows">
