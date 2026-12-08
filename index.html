@@ -3,196 +3,102 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101923">
-  <meta name="description" content="Aplikasi keuangan pribadi offline dengan pencatatan pemasukan, pengeluaran, rekening, dan piutang.">
-  <title>E-Money — Keuangan Pribadi</title>
+  <meta name="theme-color" content="#0d6954">
+  <meta name="description" content="Catatan keuangan pribadi sederhana dengan chat dan neraca rekening.">
+  <title>E-Money — Catatan Keuangan</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="E-Money Beranda">
+    <header class="app-header">
+      <a class="brand" href="#" aria-label="E-Money">
         <span class="brand-mark">E</span>
-        <span><strong>E-Money</strong><small>PERSONAL FINANCE</small></span>
+        <span class="brand-copy"><strong>E-Money</strong><small>CATATAN KEUANGAN</small></span>
       </a>
-      <div class="nav-label">MENU UTAMA</div>
-      <nav class="main-nav" aria-label="Navigasi utama">
-        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span>Dashboard</button>
-        <button class="nav-item" data-page="chat"><span class="nav-icon">✳</span>Chatbot Keuangan</button>
-        <button class="nav-item" data-page="transactions"><span class="nav-icon">↕</span>Transaksi</button>
-        <button class="nav-item" data-page="receivables"><span class="nav-icon">◷</span>Piutang</button>
-        <button class="nav-item" data-page="archives"><span class="nav-icon">▤</span>Arsip Pembukuan</button>
-        <button class="nav-item" data-page="accounts"><span class="nav-icon">▣</span>Rekening & Dompet</button>
-      </nav>
-      <div class="nav-label nav-label-bottom">PENGELOLAAN</div>
-      <nav class="main-nav">
-        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Pengaturan</button>
-      </nav>
-      <div class="sidebar-note">
-        <span class="safe-dot"></span>
-        <div><strong>Data tersimpan lokal</strong><small>Tidak dikirim ke server</small></div>
+      <div class="header-actions">
+        <span class="today-label" id="todayLabel"></span>
+        <button class="backup-button" id="exportBackup" type="button" title="Unduh backup">↓ <span>Backup</span></button>
       </div>
-      <div class="sidebar-footer">E-Money v1.0 · Offline-ready</div>
-    </aside>
+    </header>
 
-    <main class="main-content">
-      <header class="topbar">
-        <button class="mobile-menu icon-button" id="mobileMenu" aria-label="Buka menu">☰</button>
-        <div class="breadcrumb"><span>Keuangan</span><b>/</b><strong id="pageLabel">Dashboard</strong></div>
-        <div class="top-actions">
-          <span class="today-label" id="todayLabel"></span>
-          <button class="avatar" title="Keuangan pribadi">P</button>
+    <nav class="account-switcher" id="accountTabs" aria-label="Pilih rekening"></nav>
+
+    <main class="workspace">
+      <section class="ledger-panel panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">NERACA REKENING</p>
+            <h1 id="selectedAccountName">BCA Pribadi</h1>
+            <p class="period-label" id="periodLabel">Ringkasan bulan ini</p>
+          </div>
+          <span class="live-indicator"><i></i> Tersimpan lokal</span>
         </div>
-      </header>
 
-      <div class="page-wrap">
-        <section class="page active" id="page-dashboard">
-          <div class="page-heading">
-            <div><p class="eyebrow">RINGKASAN KEUANGAN</p><h1>Dashboard</h1><p class="subheading">Pantau kondisi keuangan pribadimu. Semua perubahan dilakukan melalui chatbot.</p></div><button class="btn btn-secondary" data-go="chat">✳ Buka Chatbot</button>
+        <div class="summary-strip">
+          <div class="summary-item income-summary">
+            <span>Pemasukan bulan ini</span>
+            <strong id="monthIncome">Rp0</strong>
           </div>
-          <div class="summary-grid">
-            <article class="summary-card balance-card">
-              <div class="summary-top"><span>Total saldo rekening</span><span class="summary-icon">▣</span></div>
-              <strong class="summary-value" id="totalBalance">Rp0</strong>
-              <small>Uang yang tersedia di seluruh rekening</small>
-            </article>
-            <article class="summary-card">
-              <div class="summary-top"><span>Pemasukan bulan ini</span><span class="summary-icon positive">↗</span></div>
-              <strong class="summary-value" id="monthIncome">Rp0</strong>
-              <small id="incomeCaption">Total pemasukan tercatat</small>
-            </article>
-            <article class="summary-card">
-              <div class="summary-top"><span>Pengeluaran bulan ini</span><span class="summary-icon negative">↘</span></div>
-              <strong class="summary-value" id="monthExpense">Rp0</strong>
-              <small id="expenseCaption">Total pengeluaran tercatat</small>
-            </article>
-            <article class="summary-card">
-              <div class="summary-top"><span>Sisa piutang</span><span class="summary-icon warning">◷</span></div>
-              <strong class="summary-value" id="totalReceivables">Rp0</strong>
-              <small id="receivableCaption">Uang yang masih harus diterima</small>
-            </article>
+          <div class="summary-item expense-summary">
+            <span>Pengeluaran bulan ini</span>
+            <strong id="monthExpense">Rp0</strong>
           </div>
-
-          <div class="dashboard-grid">
-            <article class="panel cashflow-panel">
-              <div class="panel-heading"><div><h2>Arus kas</h2><p>Ringkasan pemasukan dan pengeluaran</p></div><span class="period-chip" id="monthChip"></span></div>
-              <div class="cashflow-total" id="netCashflow">Rp0</div>
-              <div class="cashflow-label">Selisih pemasukan dan pengeluaran bulan ini</div>
-              <div class="bar-chart" id="cashflowChart"><div class="empty-chart">Belum ada transaksi untuk ditampilkan.</div></div>
-              <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Pemasukan</span><span><i class="legend-dot expense-dot"></i>Pengeluaran</span></div>
-            </article>
-            <article class="panel category-panel">
-              <div class="panel-heading"><div><h2>Pengeluaran per kategori</h2><p>Bulan berjalan</p></div></div>
-              <div id="categoryBreakdown" class="category-breakdown"><div class="empty-state compact">Belum ada pengeluaran.</div></div>
-            </article>
+          <div class="summary-item balance-summary">
+            <span>Sisa uang</span>
+            <strong id="currentBalance">Rp0</strong>
           </div>
+        </div>
 
-          <article class="panel recent-panel">
-            <div class="panel-heading"><div><h2>Transaksi terbaru</h2><p>Aktivitas keuangan terakhir</p></div><button class="text-button" data-go="transactions">Lihat semua →</button></div>
-            <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>KETERANGAN</th><th>KATEGORI</th><th>REKENING</th><th class="align-right">NOMINAL</th></tr></thead><tbody id="recentTransactions"></tbody></table></div>
-          </article>
-        </section>
+        <div class="ledger-heading">
+          <div><h2>Catatan transaksi</h2><p>Setiap transaksi memperbarui saldo secara otomatis.</p></div>
+          <span id="ledgerCount">0 catatan</span>
+        </div>
 
+        <div class="ledger-scroll">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th scope="col">PEMASUKAN</th>
+                <th scope="col">PENGELUARAN</th>
+                <th scope="col">SISA UANG</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerRows">
+              <tr><td colspan="3" class="empty-row">Memuat catatan...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="ledger-note">ID transaksi ditampilkan kecil di bawah saldo. Gunakan ID tersebut untuk mengoreksi atau menghapus catatan melalui chat.</p>
+      </section>
 
-        <section class="page" id="page-chat">
-          <div class="page-heading"><div><p class="eyebrow">ASISTEN PENCATATAN</p><h1>Chatbot Keuangan</h1><p class="subheading">Ketik perintah singkat. Chatbot akan mencatat dan memperbarui pembukuan.</p></div><span class="period-chip"><i class="legend-dot income-dot"></i> Lokal · tanpa API eksternal</span></div>
-          <div class="chat-layout">
-            <article class="panel chat-panel">
-              <div class="chat-top"><div class="chat-avatar">✳</div><div><strong>Asisten E-Money</strong><small><i class="safe-dot"></i> Siap menerima perintah</small></div><button class="text-button" id="clearChatView">Bersihkan tampilan</button></div>
-              <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-              <form class="chat-compose" id="chatForm"><input id="chatInput" autocomplete="off" maxlength="300" placeholder="Contoh: BCA +220" aria-label="Perintah keuangan" required><button type="submit" class="btn btn-primary">Kirim ↑</button></form>
-              <p class="chat-footnote">Nominal tanpa pemisah dihitung dalam ribuan rupiah: +220 = Rp220.000.</p>
-            </article>
-            <aside class="panel command-help">
-              <div class="panel-heading"><div><h2>Contoh perintah</h2><p>Gunakan nama rekening sesuai yang terdaftar.</p></div></div>
-              <div class="command-group"><strong>Pemasukan</strong><code>BCA +220</code><small>Tambah Rp220.000 ke BCA</small><code>pemasukan Investasi BCA +220</code><small>Kategori Investasi, masuk BCA</small></div>
-              <div class="command-group"><strong>Pengeluaran</strong><code>BRI -240</code><small>Potong Rp240.000 dari BRI</small><code>pengeluaran Makan BCA -50</code><small>Pengeluaran kategori Makan</small></div>
-              <div class="command-group"><strong>Piutang & transfer</strong><code>piutang Andi BRI 500</code><small>Pinjamkan Rp500.000 kepada Andi</small><code>bayar piutang Andi BCA 100</code><small>Terima cicilan Rp100.000</small><code>transfer BCA ke BRI 300</code><small>Pindahkan Rp300.000</small></div>
-              <div class="command-group"><strong>Kelola data</strong><code>saldo BCA</code><code>rekening tambah Jago bank 0</code><code>kategori pemasukan tambah Bonus</code><code>koreksi transaksi [ID] nominal 250</code><small>Perubahan hanya dilakukan lewat chatbot.</small></div>
-            </aside>
+      <section class="chat-panel panel">
+        <div class="chat-header">
+          <div class="assistant-avatar">E</div>
+          <div class="chat-title">
+            <strong>Catatan Keuangan</strong>
+            <span><i></i> Siap mencatat transaksi</span>
           </div>
-        </section>
+          <button class="clear-chat" id="clearChat" type="button">Bersihkan chat</button>
+        </div>
 
-        <section class="page" id="page-transactions">
-          <div class="page-heading">
-            <div><p class="eyebrow">CATATAN KEUANGAN</p><h1>Transaksi</h1><p class="subheading">Semua pemasukan, pengeluaran, dan perpindahan saldo.</p></div>
-            <div class="period-chip">Mode lihat saja · perubahan melalui chatbot</div>
-          </div>
-          <div class="filter-row panel">
-            <label class="field-inline"><span>Bulan</span><input type="month" id="transactionMonth"></label>
-            <label class="field-inline"><span>Jenis</span><select id="transactionType"><option value="all">Semua jenis</option><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option><option value="transfer">Transfer</option><option value="loan">Piutang diberikan</option><option value="loan_payment">Pembayaran piutang</option></select></label>
-            <label class="search-field"><span>⌕</span><input id="transactionSearch" type="search" placeholder="Cari keterangan atau kategori..."></label>
-          </div>
-          <article class="panel table-panel">
-            <div class="panel-heading"><div><h2>Riwayat transaksi</h2><p id="transactionCount">0 transaksi</p></div></div>
-            <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>KETERANGAN</th><th>KATEGORI</th><th>REKENING</th><th class="align-right">NOMINAL</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
-            <div class="empty-state hidden" id="transactionsEmpty">Tidak ada transaksi yang cocok dengan filter.</div>
-          </article>
-        </section>
+        <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
 
-        <section class="page" id="page-receivables">
-          <div class="page-heading">
-            <div><p class="eyebrow">UANG YANG HARUS DITERIMA</p><h1>Piutang</h1><p class="subheading">Pantau pinjaman, pembayaran sebagian, dan pelunasan.</p></div>
-            <span class="period-chip">Pencatatan melalui chatbot</span>
-          </div>
-          <div class="summary-grid receivable-summary">
-            <article class="summary-card"><div class="summary-top"><span>Total pinjaman</span><span class="summary-icon">↗</span></div><strong class="summary-value" id="loanPrincipal">Rp0</strong><small>Seluruh piutang yang pernah dicatat</small></article>
-            <article class="summary-card"><div class="summary-top"><span>Sudah diterima</span><span class="summary-icon positive">✓</span></div><strong class="summary-value" id="loanPaid">Rp0</strong><small>Total pembayaran yang diterima</small></article>
-            <article class="summary-card"><div class="summary-top"><span>Belum diterima</span><span class="summary-icon warning">◷</span></div><strong class="summary-value" id="loanOutstanding">Rp0</strong><small>Sisa seluruh piutang aktif</small></article>
-          </div>
-          <article class="panel table-panel">
-            <div class="panel-heading"><div><h2>Daftar piutang</h2><p>Catatan pinjaman dan status pembayaran</p></div><select class="small-select" id="receivableFilter"><option value="all">Semua status</option><option value="open">Belum lunas</option><option value="partial">Dibayar sebagian</option><option value="paid">Lunas</option></select></div>
-            <div class="table-wrap"><table><thead><tr><th>PEMINJAM</th><th>TANGGAL</th><th>JATUH TEMPO</th><th class="align-right">PINJAMAN</th><th class="align-right">SISA</th><th>STATUS</th></tr></thead><tbody id="receivableRows"></tbody></table></div>
-            <div class="empty-state hidden" id="receivablesEmpty">Belum ada catatan piutang.</div>
-          </article>
-        </section>
-
-        <section class="page" id="page-accounts">
-          <div class="page-heading">
-            <div><p class="eyebrow">TEMPAT PENYIMPANAN UANG</p><h1>Rekening & Dompet</h1><p class="subheading">Pisahkan saldo bank, uang tunai, dan rekening lainnya.</p></div>
-            <span class="period-chip">Pengelolaan melalui chatbot</span>
-          </div>
-          <div class="account-grid" id="accountCards"></div>
-          <article class="panel account-ledger">
-            <div class="panel-heading"><div><h2>Posisi saldo</h2><p>Saldo dihitung otomatis dari saldo awal dan aktivitas</p></div></div>
-            <div id="accountTotals"></div>
-          </article>
-        </section>
-
-
-        <section class="page" id="page-archives">
-          <div class="page-heading"><div><p class="eyebrow">RIWAYAT PENUTUPAN BUKU</p><h1>Arsip Pembukuan</h1><p class="subheading">Laporan berkala disimpan berdasarkan tanggal penutupan.</p></div><span class="period-chip">Senin & Kamis · 23.00 WIB</span></div>
-          <div class="archive-notice panel"><span class="backup-icon">◷</span><div><strong>Jadwal pembukuan otomatis</strong><p>Setiap Senin dan Kamis pukul 23.00 WIB, aplikasi menyimpan snapshot seluruh saldo dan ringkasan. Hanya periode laporan rekening Invest yang dimulai ulang; saldo uang sebenarnya tetap utuh. Aplikasi perlu terbuka pada waktu penutupan. Bila browser tertutup, jadwal terlewat diproses saat aplikasi dibuka kembali.</p><small id="scheduleStatus">Menunggu pemeriksaan jadwal.</small></div></div>
-          <article class="panel table-panel"><div class="panel-heading"><div><h2>Arsip laporan</h2><p>Data lama tetap tersimpan dan bisa dilihat kapan saja.</p></div></div><div id="archiveList" class="archive-list"></div><div id="archiveEmpty" class="empty-state hidden">Belum ada arsip pembukuan.</div></article>
-        </section>
-
-        <section class="page" id="page-settings">
-          <div class="page-heading"><div><p class="eyebrow">PREFERENSI APLIKASI</p><h1>Pengaturan</h1><p class="subheading">Pengelolaan data dilakukan melalui chatbot. Dashboard bersifat baca saja.</p></div></div>
-          <div class="settings-grid">
-            <article class="panel settings-panel"><div class="panel-heading"><div><h2>Kategori transaksi</h2><p>Tambah label sesuai kebutuhanmu.</p></div></div>
-              <div id="categoryList" class="category-list"></div>
-              <p class="privacy-note">Kategori hanya dapat ditambah atau diubah melalui perintah chatbot.</p>
-            </article>
-            <article class="panel settings-panel"><div class="panel-heading"><div><h2>Backup & pemulihan</h2><p>Amankan data sebelum pindah perangkat atau membersihkan browser.</p></div></div>
-              <div class="backup-info"><span class="backup-icon">⇧</span><div><strong>Backup seluruh data</strong><p>Unduh transaksi, rekening, kategori, dan piutang dalam satu file JSON.</p></div></div>
-              <button class="btn btn-secondary btn-full" id="exportBackup">Unduh backup JSON</button>
-              <p class="privacy-note">Pemulihan backup akan ditambahkan melalui perintah chatbot pada tahap berikutnya. Simpan file backup dengan aman.</p>
-              <p class="privacy-note">Privasi: data disimpan di IndexedDB pada browser ini. Data tidak dikirim ke server. Hapus data situs/browser dapat menghapus data aplikasi. Lakukan backup secara berkala.</p>
-            </article>
-          </div>
-        </section>
-      </div>
-      <footer class="main-footer">E-Money <span>·</span> Pencatatan keuangan pribadi yang tersimpan di perangkatmu.</footer>
+        <div class="chat-compose-area">
+          <form class="chat-compose" id="chatForm">
+            <input id="chatInput" type="text" autocomplete="off" maxlength="300" placeholder="Ketik transaksi..." aria-label="Ketik transaksi" required>
+            <button type="submit" aria-label="Kirim pesan">➤</button>
+          </form>
+          <p class="chat-hint">Contoh: <b>BCA +220</b> · <b>BRI -50</b> · nominal dalam ribuan rupiah</p>
+        </div>
+      </section>
     </main>
-  </div>
 
-  <div class="modal-backdrop hidden" id="modalBackdrop">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-header"><div><p class="eyebrow" id="modalEyebrow">FORMULIR</p><h2 id="modalTitle">Tambah data</h2></div><button class="icon-button close-modal" id="closeModal" aria-label="Tutup">×</button></div>
-      <div id="modalBody"></div>
-    </section>
+    <footer class="app-footer">
+      <span>Data tersimpan di perangkat ini, tidak dikirim ke server.</span>
+      <span id="scheduleStatus">Penutupan buku Senin & Kamis · 23.30 WIB</span>
+    </footer>
   </div>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="app.js"></script>
