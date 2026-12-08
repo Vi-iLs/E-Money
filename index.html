@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <meta name="description" content="Aplikasi keuangan pribadi offline dengan pencatatan pemasukan, pengeluaran, rekening, dan piutang.">
+  <title>E-Money — Keuangan Pribadi</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="E-Money Beranda">
+        <span class="brand-mark">E</span>
+        <span><strong>E-Money</strong><small>PERSONAL FINANCE</small></span>
+      </a>
+      <div class="nav-label">MENU UTAMA</div>
+      <nav class="main-nav" aria-label="Navigasi utama">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span>Dashboard</button>
+        <button class="nav-item" data-page="transactions"><span class="nav-icon">↕</span>Transaksi</button>
+        <button class="nav-item" data-page="receivables"><span class="nav-icon">◷</span>Piutang</button>
+        <button class="nav-item" data-page="accounts"><span class="nav-icon">▣</span>Rekening & Dompet</button>
+      </nav>
+      <div class="nav-label nav-label-bottom">PENGELOLAAN</div>
+      <nav class="main-nav">
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Pengaturan</button>
+      </nav>
+      <div class="sidebar-note">
+        <span class="safe-dot"></span>
+        <div><strong>Data tersimpan lokal</strong><small>Tidak dikirim ke server</small></div>
+      </div>
+      <div class="sidebar-footer">E-Money v1.0 · Offline-ready</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="mobileMenu" aria-label="Buka menu">☰</button>
+        <div class="breadcrumb"><span>Keuangan</span><b>/</b><strong id="pageLabel">Dashboard</strong></div>
+        <div class="top-actions">
+          <span class="today-label" id="todayLabel"></span>
+          <button class="avatar" title="Keuangan pribadi">P</button>
+        </div>
+      </header>
+
+      <div class="page-wrap">
+        <section class="page active" id="page-dashboard">
+          <div class="page-heading">
+            <div><p class="eyebrow">RINGKASAN KEUANGAN</p><h1>Dashboard</h1><p class="subheading">Pantau kondisi keuangan pribadimu.</p></div>
+            <button class="btn btn-primary" data-open-transaction="income"><span>＋</span> Catat pemasukan</button>
+          </div>
+          <div class="summary-grid">
+            <article class="summary-card balance-card">
+              <div class="summary-top"><span>Total saldo rekening</span><span class="summary-icon">▣</span></div>
+              <strong class="summary-value" id="totalBalance">Rp0</strong>
+              <small>Uang yang tersedia di seluruh rekening</small>
+            </article>
+            <article class="summary-card">
+              <div class="summary-top"><span>Pemasukan bulan ini</span><span class="summary-icon positive">↗</span></div>
+              <strong class="summary-value" id="monthIncome">Rp0</strong>
+              <small id="incomeCaption">Total pemasukan tercatat</small>
+            </article>
+            <article class="summary-card">
+              <div class="summary-top"><span>Pengeluaran bulan ini</span><span class="summary-icon negative">↘</span></div>
+              <strong class="summary-value" id="monthExpense">Rp0</strong>
+              <small id="expenseCaption">Total pengeluaran tercatat</small>
+            </article>
+            <article class="summary-card">
+              <div class="summary-top"><span>Sisa piutang</span><span class="summary-icon warning">◷</span></div>
+              <strong class="summary-value" id="totalReceivables">Rp0</strong>
+              <small id="receivableCaption">Uang yang masih harus diterima</small>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel cashflow-panel">
+              <div class="panel-heading"><div><h2>Arus kas</h2><p>Ringkasan pemasukan dan pengeluaran</p></div><span class="period-chip" id="monthChip"></span></div>
+              <div class="cashflow-total" id="netCashflow">Rp0</div>
+              <div class="cashflow-label">Selisih pemasukan dan pengeluaran bulan ini</div>
+              <div class="bar-chart" id="cashflowChart"><div class="empty-chart">Belum ada transaksi untuk ditampilkan.</div></div>
+              <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Pemasukan</span><span><i class="legend-dot expense-dot"></i>Pengeluaran</span></div>
+            </article>
+            <article class="panel category-panel">
+              <div class="panel-heading"><div><h2>Pengeluaran per kategori</h2><p>Bulan berjalan</p></div></div>
+              <div id="categoryBreakdown" class="category-breakdown"><div class="empty-state compact">Belum ada pengeluaran.</div></div>
+            </article>
+          </div>
+
+          <article class="panel recent-panel">
+            <div class="panel-heading"><div><h2>Transaksi terbaru</h2><p>Aktivitas keuangan terakhir</p></div><button class="text-button" data-go="transactions">Lihat semua →</button></div>
+            <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>KETERANGAN</th><th>KATEGORI</th><th>REKENING</th><th class="align-right">NOMINAL</th></tr></thead><tbody id="recentTransactions"></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-transactions">
+          <div class="page-heading">
+            <div><p class="eyebrow">CATATAN KEUANGAN</p><h1>Transaksi</h1><p class="subheading">Semua pemasukan, pengeluaran, dan perpindahan saldo.</p></div>
+            <div class="heading-actions"><button class="btn btn-secondary" id="openTransfer">⇄ Transfer</button><button class="btn btn-primary" data-open-transaction="expense">＋ Tambah transaksi</button></div>
+          </div>
+          <div class="filter-row panel">
+            <label class="field-inline"><span>Bulan</span><input type="month" id="transactionMonth"></label>
+            <label class="field-inline"><span>Jenis</span><select id="transactionType"><option value="all">Semua jenis</option><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option><option value="transfer">Transfer</option></select></label>
+            <label class="search-field"><span>⌕</span><input id="transactionSearch" type="search" placeholder="Cari keterangan atau kategori..."></label>
+          </div>
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>Riwayat transaksi</h2><p id="transactionCount">0 transaksi</p></div></div>
+            <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>KETERANGAN</th><th>KATEGORI</th><th>REKENING</th><th class="align-right">NOMINAL</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table></div>
+            <div class="empty-state hidden" id="transactionsEmpty">Tidak ada transaksi yang cocok dengan filter.</div>
+          </article>
+        </section>
+
+        <section class="page" id="page-receivables">
+          <div class="page-heading">
+            <div><p class="eyebrow">UANG YANG HARUS DITERIMA</p><h1>Piutang</h1><p class="subheading">Pantau pinjaman, pembayaran sebagian, dan pelunasan.</p></div>
+            <button class="btn btn-primary" id="addReceivable">＋ Catat piutang</button>
+          </div>
+          <div class="summary-grid receivable-summary">
+            <article class="summary-card"><div class="summary-top"><span>Total pinjaman</span><span class="summary-icon">↗</span></div><strong class="summary-value" id="loanPrincipal">Rp0</strong><small>Seluruh piutang yang pernah dicatat</small></article>
+            <article class="summary-card"><div class="summary-top"><span>Sudah diterima</span><span class="summary-icon positive">✓</span></div><strong class="summary-value" id="loanPaid">Rp0</strong><small>Total pembayaran yang diterima</small></article>
+            <article class="summary-card"><div class="summary-top"><span>Belum diterima</span><span class="summary-icon warning">◷</span></div><strong class="summary-value" id="loanOutstanding">Rp0</strong><small>Sisa seluruh piutang aktif</small></article>
+          </div>
+          <article class="panel table-panel">
+            <div class="panel-heading"><div><h2>Daftar piutang</h2><p>Catatan pinjaman dan status pembayaran</p></div><select class="small-select" id="receivableFilter"><option value="all">Semua status</option><option value="open">Belum lunas</option><option value="partial">Dibayar sebagian</option><option value="paid">Lunas</option></select></div>
+            <div class="table-wrap"><table><thead><tr><th>PEMINJAM</th><th>TANGGAL</th><th>JATUH TEMPO</th><th class="align-right">PINJAMAN</th><th class="align-right">SISA</th><th>STATUS</th><th></th></tr></thead><tbody id="receivableRows"></tbody></table></div>
+            <div class="empty-state hidden" id="receivablesEmpty">Belum ada catatan piutang.</div>
+          </article>
+        </section>
+
+        <section class="page" id="page-accounts">
+          <div class="page-heading">
+            <div><p class="eyebrow">TEMPAT PENYIMPANAN UANG</p><h1>Rekening & Dompet</h1><p class="subheading">Pisahkan saldo bank, uang tunai, dan rekening lainnya.</p></div>
+            <button class="btn btn-primary" id="addAccount">＋ Tambah rekening</button>
+          </div>
+          <div class="account-grid" id="accountCards"></div>
+          <article class="panel account-ledger">
+            <div class="panel-heading"><div><h2>Posisi saldo</h2><p>Saldo dihitung otomatis dari saldo awal dan aktivitas</p></div></div>
+            <div id="accountTotals"></div>
+          </article>
+        </section>
+
+        <section class="page" id="page-settings">
+          <div class="page-heading"><div><p class="eyebrow">PREFERENSI APLIKASI</p><h1>Pengaturan</h1><p class="subheading">Kelola kategori dan keamanan data lokalmu.</p></div></div>
+          <div class="settings-grid">
+            <article class="panel settings-panel"><div class="panel-heading"><div><h2>Kategori transaksi</h2><p>Tambah label sesuai kebutuhanmu.</p></div></div>
+              <div class="category-tabs"><button class="category-tab active" data-category-type="income">Pemasukan</button><button class="category-tab" data-category-type="expense">Pengeluaran</button></div>
+              <div id="categoryList" class="category-list"></div>
+              <form id="categoryForm" class="inline-add"><input id="newCategoryName" type="text" maxlength="32" placeholder="Nama kategori baru" required><button class="btn btn-primary" type="submit">Tambah</button></form>
+            </article>
+            <article class="panel settings-panel"><div class="panel-heading"><div><h2>Backup & pemulihan</h2><p>Amankan data sebelum pindah perangkat atau membersihkan browser.</p></div></div>
+              <div class="backup-info"><span class="backup-icon">⇧</span><div><strong>Backup seluruh data</strong><p>Unduh transaksi, rekening, kategori, dan piutang dalam satu file JSON.</p></div></div>
+              <button class="btn btn-secondary btn-full" id="exportBackup">Unduh backup JSON</button>
+              <div class="backup-info restore-info"><span class="backup-icon">⇩</span><div><strong>Pulihkan data</strong><p>Impor file backup E-Money. Data saat ini akan diganti.</p></div></div>
+              <label class="btn btn-secondary btn-full file-button">Pilih file backup<input id="importBackup" type="file" accept="application/json,.json" hidden></label>
+              <p class="privacy-note">Privasi: data disimpan di IndexedDB pada browser ini. Data tidak dikirim ke server. Hapus data situs/browser dapat menghapus data aplikasi. Lakukan backup secara berkala.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+      <footer class="main-footer">E-Money <span>·</span> Pencatatan keuangan pribadi yang tersimpan di perangkatmu.</footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header"><div><p class="eyebrow" id="modalEyebrow">FORMULIR</p><h2 id="modalTitle">Tambah data</h2></div><button class="icon-button close-modal" id="closeModal" aria-label="Tutup">×</button></div>
+      <div id="modalBody"></div>
+    </section>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <script src="app.js"></script>
+  <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+</body>
+</html>
