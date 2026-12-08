@@ -144,7 +144,7 @@
     const aliases = [name];
     const first = name.split(" ")[0];
     if (first && first.length >= 3 && first !== name) aliases.push(first);
-    if (account.type === "investment" || /invest/.test(name)) aliases.push("invest", "investasi");
+    if (account.type === "investment" || /invest/.test(name)) aliases.push("invest");
     return [...new Set(aliases)].sort((a, b) => b.length - a.length);
   }
 
@@ -170,11 +170,19 @@
   }
 
   function categoryFromText(type, text, account) {
+    let cleaned = normalizeText(text);
+    cleaned = cleaned.replace(/\b(pemasukan|pemasuka|pemasukkan|pengeluaran|keluar|expense|income|masuk|kategori|rek|rekening|ke|dari|via|untuk)\b/g, " ");
+    findAccountMentions(cleaned).forEach(mention => {
+      accountAliases(mention.account).forEach(alias => { cleaned = cleaned.replace(alias, " "); });
+    });
+    cleaned = cleaned.replace(/\s+/g, " ").trim();
     const normalized = normalizeText(text);
     const categories = data.categories[type] || [];
     const match = [...categories].sort((a, b) => b.length - a.length).find(category => {
       const name = normalizeText(category);
-      return normalized.includes(name) || (name.includes("invest") && /\binvest(?:asi)?\b/.test(normalized));
+      const words = name.split(" ").filter(word => word.length > 2);
+      return cleaned.includes(name) || words.some(word => cleaned.split(" ").some(token => token.length > 2 && (word.startsWith(token) || token.startsWith(word)))) ||
+        (name.includes("invest") && /\binvest(?:asi)?\b/.test(normalized));
     });
     if (match) return match;
     if (type === "income" && account && (account.type === "investment" || /invest/.test(normalizeText(account.name)))) {
@@ -732,7 +740,7 @@
       </div>
       <div class="panel-heading"><h2>Riwayat pembayaran</h2><span class="period-chip">${payments.length} pembayaran</span></div>
       <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>REKENING</th><th class="align-right">NOMINAL</th></tr></thead><tbody>${payments.length ? payments.map(payment => '<tr><td>' + formatDate(payment.date) + '</td><td>' + escapeHtml(accountName(payment.accountId)) + '</td><td class="align-right amount-positive">' + money(payment.amount) + '</td></tr>').join("") : '<tr><td colspan="3">Belum ada pembayaran.</td></tr>'}</tbody></table></div>
-      <div class="modal-actions" style="margin-top:18px"><button class="btn btn-secondary" data-close-modal>Tutup</button><button class="btn btn-secondary" data-edit-receivable="' + escapeHtml(item.id) + '">Edit data</button>${remaining > 0 ? '<button class="btn btn-primary" data-pay="' + escapeHtml(item.id) + '">＋ Tambah pembayaran</button>' : ""}</div>`);
+      <div class="modal-actions" style="margin-top:18px"><button class="btn btn-secondary" data-close-modal>Tutup</button></div>`);
   }
 
   function accountForm() {
@@ -814,8 +822,7 @@
     let amountClass = tx.type === "income" || tx.type === "loan_payment" ? "amount-positive" : tx.type === "expense" || tx.type === "loan" ? "amount-negative" : "";
     let prefix = tx.type === "income" || tx.type === "loan_payment" ? "+" : tx.type === "expense" || tx.type === "loan" ? "−" : "";
     let acc = tx.type === "transfer" ? accountName(tx.fromAccountId) + " → " + accountName(tx.toAccountId) : accountName(tx.accountId);
-    const action = withActions ? '<td><div class="row-actions">' + (["income", "expense"].includes(tx.type) ? '<button class="tiny-btn" data-edit-transaction="' + escapeHtml(tx.id) + '" data-edit-type="' + tx.type + '">Edit</button><button class="tiny-btn" data-delete-transaction="' + escapeHtml(tx.id) + '">Hapus</button>' : '<span title="Catatan ini terhubung ke piutang/transfer">—</span>') + '</div></td>' : "";
-    return '<tr><td>' + formatDate(tx.date) + '</td><td><strong>' + escapeHtml(tx.description) + '</strong>' + (tx.note ? '<div style="font-size:9px;color:#a0aab1;margin-top:3px">' + escapeHtml(tx.note) + '</div>' : "") + '</td><td><span class="type-pill ' + typeClass + '">' + escapeHtml(tx.category || typeLabel(tx.type)) + '</span></td><td>' + escapeHtml(acc) + '</td><td class="align-right ' + amountClass + '">' + prefix + money(tx.amount) + '</td>' + action + '</tr>';
+    return '<tr><td>' + formatDate(tx.date) + '</td><td><strong>' + escapeHtml(tx.description) + '</strong>' + (tx.note ? '<div style="font-size:9px;color:#a0aab1;margin-top:3px">' + escapeHtml(tx.note) + '</div>' : "") + '</td><td><span class="type-pill ' + typeClass + '">' + escapeHtml(tx.category || typeLabel(tx.type)) + '</span></td><td>' + escapeHtml(acc) + '</td><td class="align-right ' + amountClass + '">' + prefix + money(tx.amount) + '</td></tr>';
   }
 
   function renderTransactions() {
@@ -841,7 +848,7 @@
     $("#receivableRows").innerHTML = items.map(item => {
       const remaining = receivableRemaining(item);
       const status = receivableStatus(item);
-      return '<tr><td><strong>' + escapeHtml(item.borrower) + '</strong></td><td>' + formatDate(item.date) + '</td><td>' + formatDate(item.dueDate) + '</td><td class="align-right">' + money(item.principal) + '</td><td class="align-right"><strong>' + money(remaining) + '</strong></td><td><span class="status-pill ' + status + '">' + statusLabel(status) + '</span></td><td><div class="row-actions"><button class="tiny-btn" data-detail-receivable="' + escapeHtml(item.id) + '">Detail</button>' + (remaining > 0 ? '<button class="tiny-btn" data-pay="' + escapeHtml(item.id) + '">Bayar</button>' : "") + '</div></td></tr>';
+      return '<tr><td><button class="text-button" data-detail-receivable="' + escapeHtml(item.id) + '">' + escapeHtml(item.borrower) + '</button></td><td>' + formatDate(item.date) + '</td><td>' + formatDate(item.dueDate) + '</td><td class="align-right">' + money(item.principal) + '</td><td class="align-right"><strong>' + money(remaining) + '</strong></td><td><span class="status-pill ' + status + '">' + statusLabel(status) + '</span></td></tr>';
     }).join("");
     $("#receivablesEmpty").classList.toggle("hidden", items.length > 0);
     $("#receivableRows").parentElement.parentElement.classList.toggle("hidden", items.length === 0);
@@ -859,11 +866,10 @@
   }
 
   function renderCategories() {
-    $$(".category-tab").forEach(button => button.classList.toggle("active", button.dataset.categoryType === activeCategoryType));
-    const categories = data.categories[activeCategoryType] || [];
-    $("#categoryList").innerHTML = categories.map((category, index) =>
-      '<div class="category-row"><span>' + escapeHtml(category) + '</span><button type="button" title="Hapus kategori" data-remove-category="' + index + '">×</button></div>'
-    ).join("") || '<div class="empty-state compact">Belum ada kategori.</div>';
+    const income = (data.categories.income || []).map(category => '<div class="category-row"><span>' + escapeHtml(category) + '</span><span class="category-kind">Pemasukan</span></div>').join("");
+    const expense = (data.categories.expense || []).map(category => '<div class="category-row"><span>' + escapeHtml(category) + '</span><span class="category-kind">Pengeluaran</span></div>').join("");
+    $("#categoryList").innerHTML = '<div class="category-heading">Kategori pemasukan</div>' + (income || '<p class="privacy-note">Belum ada kategori.</p>') +
+      '<div class="category-heading">Kategori pengeluaran</div>' + (expense || '<p class="privacy-note">Belum ada kategori.</p>');
   }
 
   function renderAll() {
@@ -877,7 +883,7 @@
   function navigate(page) {
     $$(".page").forEach(section => section.classList.toggle("active", section.id === "page-" + page));
     $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.page === page));
-    const labels = { dashboard: "Dashboard", transactions: "Transaksi", receivables: "Piutang", accounts: "Rekening & Dompet", settings: "Pengaturan" };
+    const labels = { dashboard: "Dashboard", chat: "Chatbot Keuangan", transactions: "Transaksi", receivables: "Piutang", archives: "Arsip Pembukuan", accounts: "Rekening & Dompet", settings: "Pengaturan" };
     $("#pageLabel").textContent = labels[page] || "Dashboard";
     $("#sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -929,56 +935,39 @@
   }
 
   function bindEvents() {
-    document.addEventListener("click", async event => {
+    document.addEventListener("click", event => {
       const nav = event.target.closest("[data-page]");
       if (nav) return navigate(nav.dataset.page);
       const go = event.target.closest("[data-go]");
       if (go) return navigate(go.dataset.go);
-      const open = event.target.closest("[data-open-transaction]");
-      if (open) return transactionForm(open.dataset.openTransaction);
       const close = event.target.closest("[data-close-modal]");
       if (close) return closeModal();
-      const editTx = event.target.closest("[data-edit-transaction]");
-      if (editTx) return transactionForm(editTx.dataset.editType, editTx.dataset.editTransaction);
-      const editReceivable = event.target.closest("[data-edit-receivable]");
-      if (editReceivable) return receivableEditForm(editReceivable.dataset.editReceivable);
-      const pay = event.target.closest("[data-pay]");
-      if (pay) return paymentForm(pay.dataset.pay);
       const detail = event.target.closest("[data-detail-receivable]");
       if (detail) return receivableDetail(detail.dataset.detailReceivable);
-      const removeTx = event.target.closest("[data-delete-transaction]");
-      if (removeTx) return deleteTransaction(removeTx.dataset.deleteTransaction);
-      const removeCat = event.target.closest("[data-remove-category]");
-      if (removeCat) return removeCategory(Number(removeCat.dataset.removeCategory));
-      const categoryTab = event.target.closest("[data-category-type]");
-      if (categoryTab) { activeCategoryType = categoryTab.dataset.categoryType; return renderCategories(); }
+      const archive = event.target.closest("[data-view-archive]");
+      if (archive) return showArchiveDetail(archive.dataset.viewArchive);
     });
-
     $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
     $("#closeModal").addEventListener("click", closeModal);
     $("#modalBackdrop").addEventListener("click", event => { if (event.target === $("#modalBackdrop")) closeModal(); });
-    $("#openTransfer").addEventListener("click", transferForm);
-    $("#addReceivable").addEventListener("click", receivableForm);
-    $("#addAccount").addEventListener("click", accountForm);
+    $("#chatForm").addEventListener("submit", event => {
+      event.preventDefault();
+      submitChat($("#chatInput").value);
+    });
+    $("#clearChatView").addEventListener("click", async () => {
+      data.chatLog = [];
+      saveChatMessage("assistant", "Riwayat tampilan chat dibersihkan. Catatan keuangan tidak berubah. Ketik 'bantuan' untuk melihat command.");
+      await persist();
+      renderChat();
+    });
     $("#transactionMonth").value = currentMonth();
     $("#transactionMonth").addEventListener("change", renderTransactions);
     $("#transactionType").addEventListener("change", renderTransactions);
     $("#transactionSearch").addEventListener("input", renderTransactions);
     $("#receivableFilter").addEventListener("change", renderReceivables);
-    $("#categoryForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const input = $("#newCategoryName");
-      const name = input.value.trim();
-      if (!name) return;
-      if (data.categories[activeCategoryType].some(category => category.toLowerCase() === name.toLowerCase())) return toast("Kategori sudah ada.", true);
-      data.categories[activeCategoryType].push(name);
-      await persist(); input.value = ""; renderCategories(); toast("Kategori baru ditambahkan.");
-    });
     $("#exportBackup").addEventListener("click", exportData);
-    $("#importBackup").addEventListener("change", event => importData(event.target.files[0]));
     document.addEventListener("keydown", event => { if (event.key === "Escape") closeModal(); });
   }
-
   async function init() {
     $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date());
     try {
@@ -1026,6 +1015,7 @@
       await persist();
       bindEvents();
       renderAll();
+      if (!data.chatLog.length) saveChatMessage("assistant", "Halo. Saya Asisten E-Money. Catat transaksi dengan command seperti BCA +220 atau BRI -240. Ketik 'bantuan' untuk semua contoh command.");
       renderChat();
       renderArchives();
       await processBookkeepingSchedule();
