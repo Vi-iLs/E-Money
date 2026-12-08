@@ -599,9 +599,16 @@
       const mentions = findAccountMentions(textWithoutAmount);
       if (mentions.length < 2 || mentions[0].account.id === mentions[1].account.id) return "Sebutkan dua rekening berbeda. Contoh: transfer BCA ke BRI 300";
       const from = mentions[0].account, to = mentions[1].account, amount = Math.abs(signedAmount);
-      data.transactions.push({ id: makeId(), type: "transfer", description: "Transfer " + from.name + " ke " + to.name, amount, date: today(), fromAccountId: from.id, toAccountId: to.id, createdAt: new Date().toISOString() });
+      const available = accountBalance(from.id);
+      if (available < amount) return "Saldo " + from.name + " tidak cukup untuk transfer " + money(amount) + ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
+      const timestamp = new Date();
+      data.transactions.push({
+        id: makeId(), type: "transfer", description: "Transfer " + from.name + " ke " + to.name,
+        amount, date: jakartaDateKey(timestamp), fromAccountId: from.id, toAccountId: to.id,
+        createdAt: timestamp.toISOString(), note: "Transfer internal; tidak dihitung sebagai pemasukan atau pengeluaran baru."
+      });
       await persist(); renderAll();
-      return "Transfer " + money(amount) + " dari " + from.name + " ke " + to.name + " dicatat.";
+      return "Transfer " + money(amount) + " dari " + from.name + " ke " + to.name + " dicatat. Saldo " + from.name + ": " + money(accountBalance(from.id)) + "; saldo " + to.name + ": " + money(accountBalance(to.id)) + ".";
     }
 
     const pairSequence = parseSignedAmountSequence(raw);
