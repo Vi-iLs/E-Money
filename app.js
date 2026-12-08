@@ -689,6 +689,8 @@
   function syncVisibleViewport() {
     const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     document.documentElement.style.setProperty("--app-visible-height", Math.round(height) + "px");
+    const keyboardOpen = window.innerWidth <= 760 && window.innerHeight - height > 120;
+    document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
   }
   async function init() {
     syncVisibleViewport();
@@ -697,6 +699,8 @@
       window.visualViewport.addEventListener("scroll", syncVisibleViewport);
     }
     window.addEventListener("resize", syncVisibleViewport);
+    const historyDetails = $("#investHistoryDetails");
+    if (historyDetails) historyDetails.open = window.innerWidth > 760;
     $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date());
     try {
       if (!("indexedDB" in window)) throw new Error("Browser ini tidak mendukung penyimpanan lokal.");
