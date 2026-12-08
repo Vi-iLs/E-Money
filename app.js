@@ -1106,23 +1106,6 @@
     toast("File backup berhasil dibuat.");
   }
 
-  async function importData(file) {
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      const incoming = parsed?.data;
-      if (parsed?.app !== "E-Money" || !incoming || !Array.isArray(incoming.accounts) || !Array.isArray(incoming.transactions) || !Array.isArray(incoming.receivables) || !incoming.categories || !Array.isArray(incoming.categories.income) || !Array.isArray(incoming.categories.expense)) {
-        throw new Error("Format file bukan backup E-Money yang valid.");
-      }
-      if (!confirm("Pulihkan backup ini? Seluruh data yang sekarang tersimpan akan diganti.")) return;
-      data = { id: "main", accounts: incoming.accounts, transactions: incoming.transactions, receivables: incoming.receivables, categories: incoming.categories };
-      await persist(); renderAll(); toast("Backup berhasil dipulihkan.");
-    } catch (error) {
-      toast(error.message || "File backup tidak dapat dibaca.", true);
-    } finally {
-      $("#importBackup").value = "";
-    }
-  }
 
   function bindEvents() {
     document.addEventListener("click", event => {
