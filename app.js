@@ -6,11 +6,17 @@
   const STORE = "appState";
   const DEFAULT_DATA = {
     id: "main",
-    accounts: [{ id: "acc_cash", name: "Tunai", type: "cash", openingBalance: 0, createdAt: new Date().toISOString() }],
+    accounts: [
+      { id: "acc_bca", name: "BCA Pribadi", type: "bank", openingBalance: 0, createdAt: new Date().toISOString() },
+      { id: "acc_bri", name: "BRI", type: "bank", openingBalance: 0, createdAt: new Date().toISOString() },
+      { id: "acc_invest", name: "Invest", type: "investment", openingBalance: 0, createdAt: new Date().toISOString(), periodStartAt: new Date().toISOString(), periodOpeningBalance: 0, periodNumber: 1 }
+    ],
     transactions: [],
     receivables: [],
+    chatLog: [],
+    bookkeeping: { lastCheckedAt: new Date().toISOString(), snapshots: [] },
     categories: {
-      income: ["Gaji", "Investasi Pribadi", "Bisnis", "Penjualan", "Hadiah", "Lain-lain"],
+      income: ["Gaji", "Investasi", "Investasi Pribadi", "Bisnis", "Penjualan", "Hadiah", "Lain-lain"],
       expense: ["Makanan", "Transportasi", "Rumah Tangga", "Tagihan", "Kesehatan", "Hiburan", "Belanja", "Kendaraan", "Lain-lain"]
     }
   };
@@ -257,7 +263,13 @@
     });
     const income = data.transactions.filter(tx => tx.date === dateKey && tx.type === "income").reduce((sum, tx) => sum + tx.amount, 0);
     const expense = data.transactions.filter(tx => tx.date === dateKey && tx.type === "expense").reduce((sum, tx) => sum + tx.amount, 0);
-    const unpaid = data.receivables.reduce((sum, item) => sum + receivableRemaining(item), 0);
+    const unpaid = data.receivables.reduce((sum, item) => {
+      const paidByCutoff = (item.payments || []).reduce((total, payment) => {
+        const stamp = payment.createdAt || (payment.date ? payment.date + "T00:00:00.000Z" : "");
+        return total + (stamp && stamp <= cutoffISO ? Number(payment.amount || 0) : 0);
+      }, 0);
+      return sum + Math.max(0, Number(item.principal || 0) - paidByCutoff);
+    }, 0);
     data.bookkeeping.snapshots.push({
       id: makeId(), date: dateKey, scheduledFor: cutoffISO, createdAt: new Date().toISOString(),
       totalBalance, accountBalances, incomeOnDate: income, expenseOnDate: expense,
@@ -822,7 +834,7 @@
     let amountClass = tx.type === "income" || tx.type === "loan_payment" ? "amount-positive" : tx.type === "expense" || tx.type === "loan" ? "amount-negative" : "";
     let prefix = tx.type === "income" || tx.type === "loan_payment" ? "+" : tx.type === "expense" || tx.type === "loan" ? "−" : "";
     let acc = tx.type === "transfer" ? accountName(tx.fromAccountId) + " → " + accountName(tx.toAccountId) : accountName(tx.accountId);
-    return '<tr><td>' + formatDate(tx.date) + '</td><td><strong>' + escapeHtml(tx.description) + '</strong>' + (tx.note ? '<div style="font-size:9px;color:#a0aab1;margin-top:3px">' + escapeHtml(tx.note) + '</div>' : "") + '</td><td><span class="type-pill ' + typeClass + '">' + escapeHtml(tx.category || typeLabel(tx.type)) + '</span></td><td>' + escapeHtml(acc) + '</td><td class="align-right ' + amountClass + '">' + prefix + money(tx.amount) + '</td></tr>';
+    return '<tr><td>' + formatDate(tx.date) + '</td><td><strong>' + escapeHtml(tx.description) + '</strong><div class="reference-id">ID ' + escapeHtml(tx.id.slice(0, 8)) + '</div>' + (tx.note ? '<div style="font-size:9px;color:#a0aab1;margin-top:3px">' + escapeHtml(tx.note) + '</div>' : "") + '</td><td><span class="type-pill ' + typeClass + '">' + escapeHtml(tx.category || typeLabel(tx.type)) + '</span></td><td>' + escapeHtml(acc) + '</td><td class="align-right ' + amountClass + '">' + prefix + money(tx.amount) + '</td></tr>';
   }
 
   function renderTransactions() {
@@ -907,7 +919,7 @@
   }
 
   function exportData() {
-    const backup = { app: "E-Money", schemaVersion: 1, exportedAt: new Date().toISOString(), data: { accounts: data.accounts, transactions: data.transactions, receivables: data.receivables, categories: data.categories } };
+    const backup = { app: "E-Money", schemaVersion: 2, exportedAt: new Date().toISOString(), data: { accounts: data.accounts, transactions: data.transactions, receivables: data.receivables, categories: data.categories, chatLog: data.chatLog || [], bookkeeping: data.bookkeeping || { snapshots: [] } } };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
