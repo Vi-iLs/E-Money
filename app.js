@@ -372,8 +372,9 @@
 
     const dateCorrection = raw.match(/^(?:koreksi|ubah|edit)\s+transaksi\s+(.+?)\s+tanggal\s+(\d{4}-\d{2}-\d{2})$/i);
     if (dateCorrection) {
-      const parsed = new Date(dateCorrection[2] + "T00:00:00");
-      if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dateCorrection[2]) return "Tanggal harus valid dengan format YYYY-MM-DD.";
+      const [dateYear, dateMonth, dateDay] = dateCorrection[2].split("-").map(Number);
+      const parsed = new Date(dateYear, dateMonth - 1, dateDay);
+      if (parsed.getFullYear() !== dateYear || parsed.getMonth() !== dateMonth - 1 || parsed.getDate() !== dateDay) return "Tanggal harus valid dengan format YYYY-MM-DD.";
       const target = findTransaction(dateCorrection[1]);
       if (!target) return "Transaksi tidak ditemukan.";
       target.date = dateCorrection[2]; target.updatedAt = new Date().toISOString();
