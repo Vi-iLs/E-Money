@@ -473,7 +473,6 @@
     const total = entries.reduce((sum,item) => sum + Number(item.amount || 0),0);
     const incoming = entries.filter(item => item.amount > 0).reduce((sum,item) => sum + item.amount,0);
     const outgoing = entries.filter(item => item.amount < 0).reduce((sum,item) => sum + Math.abs(item.amount),0);
-    $("#livinFooterCount").textContent = entries.length + " catatan";
     $("#livinFooterIn").textContent = signedMoney(incoming);
     $("#livinFooterOut").textContent = signedMoney(-outgoing);
     $("#livinFooterNet").textContent = signedMoney(total);
