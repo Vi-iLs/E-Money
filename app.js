@@ -500,7 +500,8 @@
     }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada hitungan Vivi. Ketik +340 di chat.</td></tr>';
   }
   function renderLedger() {
-    if (isLivinSelected()) { renderLivinLedger(); return; }
+    if (isLivinSelected()) { $("#ledgerTable").classList.add("livin-table"); renderLivinLedger(); return; }
+    $("#ledgerTable").classList.remove("livin-table");
     if (isViviSelected()) { renderViviLedger(); return; }
     $("#ledgerHead").innerHTML = '<tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SISA UANG</th></tr>';
     const account = selectedAccount();
