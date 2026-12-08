@@ -20,7 +20,10 @@ Aplikasi web keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript dengan 
 - `kategori pemasukan tambah Bonus` — tambah kategori.
 - `koreksi transaksi terakhir nominal 250` — koreksi nominal transaksi sederhana.
 - `hapus transaksi terakhir` — hapus transaksi pemasukan/pengeluaran terakhir.
-- `saldo BCA`, `laporan`, `arsip`, `bantuan`.
+- `saldo BCA`, `saldo awal BCA 2500`, `laporan`, `arsip`, `bantuan`.
+- `koreksi transaksi [ID] kategori Makanan`, `... keterangan Belanja`, `... rekening BRI`, atau `... tanggal 2026-12-08`.
+- `koreksi piutang Andi nominal 550`, `koreksi piutang Andi jatuh tempo 2026-12-20`, `koreksi pembayaran piutang Andi nominal 80`.
+- `rekening ubah BCA Pribadi menjadi BCA Utama`, `kategori ubah pemasukan Bonus menjadi Bonus Investasi`.
 
 Nominal tanpa pemisah ditafsirkan dalam ribuan rupiah (contoh `220` = Rp220.000). Nominal dengan pemisah ribuan Indonesia seperti `220.000` dibaca sebagai Rp220.000.
 
