@@ -353,7 +353,11 @@
       "rekening tambah Jago bank 0",
       "kategori pemasukan tambah Bonus",
       "koreksi transaksi terakhir nominal 250",
-      "hapus transaksi terakhir",
+      "koreksi transaksi [ID] kategori Makanan",
+      "koreksi piutang Andi nominal 550",
+      "rekening ubah BCA Pribadi menjadi BCA Utama",
+      "kategori ubah pemasukan Bonus menjadi Bonus Investasi",
+      "hapus transaksi terakhir  |  hapus piutang Andi",
       "Nominal 220 berarti Rp220.000. Format 220.000 juga berarti Rp220.000."
     ].join("\n");
   }
@@ -370,7 +374,7 @@
 
     if (/^(bantuan|help|command|perintah|halo|hai)$/.test(normalized)) return buildHelpText();
 
-    if (/^(saldo|cek saldo|rekening|daftar rekening)(\s|$)/.test(normalized)) {
+    if (/^(saldo|cek saldo|daftar rekening)(\s|$)|^rekening\s*$/.test(normalized)) {
       const mentions = findAccountMentions(textWithoutAmount);
       if (mentions.length) {
         const account = mentions[0].account;
@@ -444,16 +448,41 @@
     }
 
     if (/^(koreksi|ubah|edit)\s+transaksi\s+/.test(normalized)) {
-      if (signedAmount === null || signedAmount <= 0) return "Untuk koreksi nominal, tulis contoh: koreksi transaksi terakhir nominal 250";
-      const idPart = lowerWithoutAmount.replace(/^(koreksi|ubah|edit)\s+transaksi\s+/, "").replace(/\s+nominal\s*$/, "").trim();
+      const tail = lowerWithoutAmount.replace(/^(koreksi|ubah|edit)\s+transaksi\s+/, "");
+      const parts = tail.match(/^(.+?)\s+(nominal|kategori|keterangan|rekening)\s*(.*)$/);
+      if (!parts) return "Format koreksi: koreksi transaksi terakhir nominal 250, kategori Makanan, keterangan Belanja, atau rekening BCA.";
+      const idPart = parts[1].trim();
+      const field = parts[2];
+      const value = parts[3].trim();
       const candidates = data.transactions.filter(tx => ["income", "expense"].includes(tx.type)).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
       const target = idPart === "terakhir" || idPart === "last" ? candidates[0] : candidates.find(tx => tx.id === idPart || tx.id.startsWith(idPart));
-      if (!target) return "Transaksi tidak ditemukan. Periksa ID transaksi pada riwayat.";
-      const oldAmount = target.amount;
-      target.amount = Math.abs(signedAmount);
+      if (!target) return "Transaksi tidak ditemukan. Gunakan ID pendek yang tampil di riwayat transaksi.";
+      let result;
+      if (field === "nominal") {
+        if (signedAmount === null || signedAmount <= 0) return "Nominal koreksi tidak valid. Contoh: koreksi transaksi terakhir nominal 250";
+        const oldAmount = target.amount;
+        target.amount = Math.abs(signedAmount);
+        result = "Nominal diubah dari " + money(oldAmount) + " menjadi " + money(target.amount) + ".";
+      } else if (field === "kategori") {
+        if (!value) return "Nama kategori baru belum disebut.";
+        const existing = (data.categories[target.type] || []).find(category => normalizeText(category) === normalizeText(value));
+        if (!existing) return "Kategori " + value + " belum tersedia. Tambahkan melalui: kategori " + (target.type === "income" ? "pemasukan" : "pengeluaran") + " tambah " + value;
+        target.category = existing;
+        target.description = (target.type === "income" ? "Pemasukan · " : "Pengeluaran · ") + existing;
+        result = "Kategori transaksi diubah menjadi " + existing + ".";
+      } else if (field === "keterangan") {
+        if (!value) return "Keterangan baru belum disebut.";
+        target.description = parts[3].trim();
+        result = "Keterangan transaksi diperbarui.";
+      } else if (field === "rekening") {
+        const mentions = findAccountMentions(value);
+        if (!mentions.length) return "Rekening tujuan tidak ditemukan.";
+        target.accountId = mentions[0].account.id;
+        result = "Transaksi dipindahkan ke rekening " + mentions[0].account.name + ".";
+      }
       target.updatedAt = new Date().toISOString();
       await persist(); renderAll();
-      return "Nominal transaksi " + target.id.slice(0, 8) + " dikoreksi dari " + money(oldAmount) + " menjadi " + money(target.amount) + ".";
+      return "Transaksi " + target.id.slice(0, 8) + " berhasil dikoreksi. " + result;
     }
 
     if (/^(hapus|batalkan|delete)\s+transaksi\s+/.test(normalized)) {
@@ -464,6 +493,69 @@
       data.transactions = data.transactions.filter(tx => tx.id !== target.id);
       await persist(); renderAll();
       return "Transaksi " + target.id.slice(0, 8) + " (" + target.description + ") dihapus melalui chatbot.";
+    }
+
+    if (/^koreksi\s+piutang\s+/.test(normalized)) {
+      if (signedAmount === null || signedAmount <= 0) return "Format koreksi piutang: koreksi piutang Andi nominal 550";
+      const borrower = lowerWithoutAmount.replace(/^koreksi\s+piutang\s+/, "").replace(/\s+nominal\s*$/, "").trim();
+      const item = data.receivables.find(row => normalizeText(row.borrower) === borrower) ||
+        data.receivables.find(row => normalizeText(row.borrower).includes(borrower) && borrower);
+      if (!item) return "Data piutang atas nama " + borrower + " tidak ditemukan.";
+      const paid = receivablePaid(item);
+      const nextPrincipal = Math.abs(signedAmount);
+      if (nextPrincipal < paid) return "Nominal baru tidak boleh lebih kecil dari pembayaran yang sudah diterima (" + money(paid) + ").";
+      const oldPrincipal = item.principal;
+      item.principal = nextPrincipal;
+      const loanTx = data.transactions.find(tx => tx.type === "loan" && tx.receivableId === item.id);
+      if (loanTx) loanTx.amount = nextPrincipal;
+      await persist(); renderAll();
+      return "Nilai pokok piutang " + item.borrower + " diubah dari " + money(oldPrincipal) + " menjadi " + money(nextPrincipal) + ".";
+    }
+
+    if (/^hapus\s+piutang\s+/.test(normalized)) {
+      const borrower = normalized.replace(/^hapus\s+piutang\s+/, "").trim();
+      const item = data.receivables.find(row => normalizeText(row.borrower) === borrower);
+      if (!item) return "Piutang tidak ditemukan.";
+      if (receivablePaid(item) > 0) return "Piutang ini sudah memiliki pembayaran. Catatan tidak dihapus agar riwayat pembayaran tetap utuh; gunakan koreksi bila nominalnya salah.";
+      data.receivables = data.receivables.filter(row => row.id !== item.id);
+      data.transactions = data.transactions.filter(tx => tx.receivableId !== item.id);
+      await persist(); renderAll();
+      return "Catatan piutang " + item.borrower + " dibatalkan dan transaksi pinjamannya dihapus.";
+    }
+
+    if (/^kategori\s+ubah\s+(pemasukan|income|pengeluaran|expense)\s+/.test(normalized)) {
+      const typeMatch = normalized.match(/^kategori\s+ubah\s+(pemasukan|income|pengeluaran|expense)\s+/);
+      const type = ["pemasukan", "income"].includes(typeMatch[1]) ? "income" : "expense";
+      const body = textWithoutAmount.replace(/^kategori\s+ubah\s+(pemasukan|income|pengeluaran|expense)\s+/i, "");
+      const rename = body.match(/^(.+?)\s+(?:menjadi|jadi|ke)\s+(.+)$/i);
+      if (!rename) return "Format ubah kategori: kategori ubah pemasukan Bonus menjadi Bonus Investasi";
+      const oldName = rename[1].trim();
+      const newName = rename[2].trim();
+      const index = data.categories[type].findIndex(category => normalizeText(category) === normalizeText(oldName));
+      if (index < 0) return "Kategori lama tidak ditemukan.";
+      if (data.categories[type].some(category => normalizeText(category) === normalizeText(newName))) return "Kategori baru sudah ada.";
+      data.categories[type][index] = newName;
+      data.transactions.filter(tx => tx.type === type && normalizeText(tx.category) === normalizeText(oldName)).forEach(tx => {
+        tx.category = newName;
+        tx.description = (type === "income" ? "Pemasukan · " : "Pengeluaran · ") + newName;
+      });
+      await persist(); renderAll();
+      return "Kategori " + oldName + " diganti menjadi " + newName + ". Riwayat terkait ikut diperbarui.";
+    }
+
+    if (/^rekening\s+ubah\s+/.test(normalized)) {
+      const body = textWithoutAmount.replace(/^rekening\s+ubah\s+/i, "");
+      const rename = body.match(/^(.+?)\s+(?:menjadi|jadi|nama)\s+(.+)$/i);
+      if (!rename) return "Format ubah rekening: rekening ubah BCA Pribadi menjadi BCA Utama";
+      const oldName = normalizeText(rename[1]);
+      const nextName = rename[2].trim();
+      const account = data.accounts.find(row => normalizeText(row.name) === oldName || accountAliases(row).includes(oldName));
+      if (!account) return "Rekening lama tidak ditemukan.";
+      if (data.accounts.some(row => row.id !== account.id && normalizeText(row.name) === normalizeText(nextName))) return "Nama rekening baru sudah dipakai.";
+      const previous = account.name;
+      account.name = nextName;
+      await persist(); renderAll();
+      return "Nama rekening " + previous + " diganti menjadi " + nextName + ". Riwayat transaksi tetap terhubung.";
     }
 
     if (/^transfer\s+/.test(normalized)) {
