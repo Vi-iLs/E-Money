@@ -236,6 +236,32 @@
     });
   }
 
+  function receivableEditForm(receivableId) {
+    const item = data.receivables.find(row => row.id === receivableId);
+    if (!item) return;
+    const html = '<form id="receivableEditForm" class="modal-form">' +
+      '<div class="form-grid">' +
+      '<div class="form-field full"><label for="editBorrower">Nama peminjam *</label><input id="editBorrower" name="borrower" maxlength="80" value="' + escapeHtml(item.borrower) + '" required></div>' +
+      '<div class="form-field"><label for="editDueDate">Jatuh tempo</label><input id="editDueDate" name="dueDate" type="date" value="' + escapeHtml(item.dueDate || "") + '"></div>' +
+      '<div class="form-field"><label>Tanggal pinjaman</label><input type="text" value="' + formatDate(item.date) + '" disabled></div>' +
+      '<div class="form-field full"><label for="editLoanNote">Catatan</label><textarea id="editLoanNote" name="note">' + escapeHtml(item.note || "") + '</textarea></div>' +
+      '</div><p class="privacy-note">Nominal, rekening sumber, dan riwayat pembayaran tidak diubah di sini agar saldo tetap konsisten.</p>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="submit">Simpan perubahan</button></div></form>';
+    showModal("Edit data piutang", "UBAH INFORMASI PINJAMAN", html);
+    $("#receivableEditForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      item.borrower = String(form.get("borrower")).trim();
+      item.dueDate = String(form.get("dueDate") || "");
+      item.note = String(form.get("note") || "").trim();
+      data.transactions.filter(tx => tx.receivableId === item.id).forEach(tx => {
+        tx.description = tx.type === "loan" ? "Pinjaman kepada " + item.borrower : "Pembayaran dari " + item.borrower;
+        if (tx.type === "loan") tx.note = item.note;
+      });
+      await persist(); closeModal(); renderAll(); toast("Data piutang diperbarui.");
+    });
+  }
+
   function receivableDetail(receivableId) {
     const item = data.receivables.find(row => row.id === receivableId);
     if (!item) return;
@@ -258,7 +284,7 @@
       </div>
       <div class="panel-heading"><h2>Riwayat pembayaran</h2><span class="period-chip">${payments.length} pembayaran</span></div>
       <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>REKENING</th><th class="align-right">NOMINAL</th></tr></thead><tbody>${payments.length ? payments.map(payment => '<tr><td>' + formatDate(payment.date) + '</td><td>' + escapeHtml(accountName(payment.accountId)) + '</td><td class="align-right amount-positive">' + money(payment.amount) + '</td></tr>').join("") : '<tr><td colspan="3">Belum ada pembayaran.</td></tr>'}</tbody></table></div>
-      <div class="modal-actions" style="margin-top:18px"><button class="btn btn-secondary" data-close-modal>Tutup</button>${remaining > 0 ? '<button class="btn btn-primary" data-pay="' + escapeHtml(item.id) + '">＋ Tambah pembayaran</button>' : ""}</div>`);
+      <div class="modal-actions" style="margin-top:18px"><button class="btn btn-secondary" data-close-modal>Tutup</button><button class="btn btn-secondary" data-edit-receivable="' + escapeHtml(item.id) + '">Edit data</button>${remaining > 0 ? '<button class="btn btn-primary" data-pay="' + escapeHtml(item.id) + '">＋ Tambah pembayaran</button>' : ""}</div>`);
   }
 
   function accountForm() {
@@ -466,6 +492,8 @@
       if (close) return closeModal();
       const editTx = event.target.closest("[data-edit-transaction]");
       if (editTx) return transactionForm(editTx.dataset.editType, editTx.dataset.editTransaction);
+      const editReceivable = event.target.closest("[data-edit-receivable]");
+      if (editReceivable) return receivableEditForm(editReceivable.dataset.editReceivable);
       const pay = event.target.closest("[data-pay]");
       if (pay) return paymentForm(pay.dataset.pay);
       const detail = event.target.closest("[data-detail-receivable]");
