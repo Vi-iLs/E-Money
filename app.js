@@ -50,10 +50,10 @@
     return negative ? -amount : amount;
   }
   function parseSignedAmountSequence(text) {
-    const matches = [...String(text || "").matchAll(/([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)/g)];
+    const matches = [...String(text || "").matchAll(/([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)/g)];
     return matches.map(match => ({
-      token: match[1] + match[2].replace(/\\s/g, ""),
-      amount: parseCommandAmount(match[1] + match[2].replace(/\\s/g, "")),
+      token: match[1] + match[2].replace(/\s/g, ""),
+      amount: parseCommandAmount(match[1] + match[2].replace(/\s/g, "")),
       index: match.index,
       length: match[0].length
     })).filter(item => item.amount !== null && item.amount !== 0);
@@ -64,7 +64,7 @@
       const item = matches[i];
       result = result.slice(0, item.index) + " " + result.slice(item.index + item.length);
     }
-    return result.replace(/\\s+/g, " ").trim();
+    return result.replace(/\s+/g, " ").trim();
   }
   function formatTime(value) {
     if (!value) return "jam tidak tersedia";
