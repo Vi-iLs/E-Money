@@ -239,3 +239,17 @@ html.keyboard-open .app-header{display:none}
   html.keyboard-open .chat-compose{height:34px}
   html.keyboard-open .chat-hint{display:none}
 }
+
+
+/* Independent Vivi calculation ledger */
+.account-tab-vivi{border-style:dashed;border-color:#47775f;color:#b7d8c4}
+.account-tab-vivi.active{border-style:solid;background:#33412b;border-color:#677f3f;color:#d8eda0;box-shadow:inset 3px 0 #b5d36e}
+.vivi-reset{margin-top:6px;border:1px solid #79443e;background:#3a2421;color:#ffaaa1;border-radius:7px;padding:5px 9px;font-size:8px;font-weight:800;white-space:nowrap}
+.vivi-reset:hover{background:#4a2a26;border-color:#a65b52}
+.vivi-reset:disabled{opacity:.35;cursor:not-allowed}
+.vivi-reset[hidden]{display:none}
+.selected-balance strong{display:block}
+@media(max-width:760px){
+  .vivi-reset{font-size:7px;padding:4px 7px;margin-top:3px}
+  .selected-balance strong{font-size:8px;max-width:52vw;overflow:hidden;text-overflow:ellipsis}
+}
