@@ -1,49 +1,47 @@
-# E-Money — Personal Finance
+# E-Money — Catatan Keuangan
 
-Aplikasi web keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript dengan penyimpanan lokal.
+Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript. Tampilan utama berupa satu layar chat dan neraca rekening tiga kolom.
 
-## Prinsip aplikasi
-- Dashboard, transaksi, rekening, piutang, dan arsip bersifat baca saja.
-- Perubahan data keuangan dilakukan melalui Chatbot Keuangan.
-- Chatbot menggunakan command lokal yang diproses di browser; tidak ada API AI eksternal dan tidak ada data keuangan yang dikirim ke server.
-- Data tersimpan di IndexedDB pada browser/perangkat ini.
+## Cara menggunakan
+- Pilih rekening di bagian atas: BCA Pribadi, BRI, atau Invest.
+- Ketik transaksi melalui chat. Tidak ada formulir edit pada tabel.
+- Kolom neraca menampilkan pemasukan, pengeluaran, dan sisa uang berjalan.
+- Saldo rekening dihitung otomatis dari saldo awal, transaksi, dan transfer.
 
-## Contoh command
-- `BCA +220` — pemasukan Rp220.000 ke rekening BCA Pribadi.
-- `BRI -240` — pengeluaran Rp240.000 dari rekening BRI.
-- `pemasukan Investasi BCA +220` — kategori Investasi, masuk BCA.
-- `pengeluaran Makan BRI -50` — pengeluaran kategori Makanan.
-- `piutang Andi BRI 500` — pinjaman Rp500.000 dari rekening BRI.
-- `bayar piutang Andi BCA 100` — terima cicilan Rp100.000 ke BCA.
-- `transfer BCA ke BRI 300` — transfer Rp300.000.
-- `rekening tambah Jago bank 0` — tambah rekening.
-- `kategori pemasukan tambah Bonus` — tambah kategori.
-- `koreksi transaksi terakhir nominal 250` — koreksi nominal transaksi sederhana.
-- `hapus transaksi terakhir` — hapus transaksi pemasukan/pengeluaran terakhir.
-- `saldo BCA`, `saldo awal BCA 2500`, `laporan`, `arsip`, `bantuan`.
-- `koreksi transaksi [ID] kategori Makanan`, `... keterangan Belanja`, `... rekening BRI`, atau `... tanggal 2026-12-08`.
-- `koreksi piutang Andi nominal 550`, `koreksi piutang Andi jatuh tempo 2026-12-20`, `koreksi pembayaran piutang Andi nominal 80`.
-- `rekening ubah BCA Pribadi menjadi BCA Utama`, `kategori ubah pemasukan Bonus menjadi Bonus Investasi`.
+## Contoh perintah chat
+- `BCA +220` — pemasukan Rp220.000 ke BCA.
+- `BRI -240` — pengeluaran Rp240.000 dari BRI.
+- `pemasukan Gaji BCA +220` — catat pemasukan dengan keterangan Gaji.
+- `pengeluaran Makan BRI -50` — catat pengeluaran dengan keterangan Makan.
+- `transfer BCA ke BRI 300` — pindahkan Rp300.000.
+- `saldo BCA` — lihat saldo rekening.
+- `saldo awal BCA 2500` — atur saldo awal Rp2.500.000.
+- `rekening tambah Jago bank 0` — buat rekening.
+- `rekening ubah BCA Pribadi menjadi BCA Utama` — ubah nama rekening.
+- `koreksi transaksi terakhir nominal 250` — ubah nominal transaksi terakhir.
+- `koreksi transaksi [ID] keterangan Belanja` — ubah keterangan.
+- `koreksi transaksi [ID] rekening BRI` — pindahkan pencatatan transaksi.
+- `koreksi transaksi [ID] tanggal 2026-12-08` — ubah tanggal.
+- `hapus transaksi terakhir` — hapus transaksi terakhir.
+- `laporan`, `arsip`, `bantuan`.
 
-Nominal tanpa pemisah ditafsirkan dalam ribuan rupiah (contoh `220` = Rp220.000). Nominal dengan pemisah ribuan Indonesia seperti `220.000` dibaca sebagai Rp220.000.
+Nominal tanpa pemisah dianggap ribuan rupiah: `220` = Rp220.000. Format `220.000` juga dibaca Rp220.000.
 
-## Jadwal pembukuan
-- Senin dan Kamis pukul 23.00 WIB (Asia/Jakarta).
-- Aplikasi menyimpan arsip bertanggal untuk saldo seluruh rekening dan ringkasan periode Invest.
-- Hanya periode pembukuan rekening bertipe Invest yang dimulai ulang. Saldo uang sebenarnya tidak dihapus; saldo akhir menjadi saldo awal periode berikutnya.
-- Karena aplikasi tidak memakai backend/server dan hanya menyimpan data di browser, jadwal dapat dieksekusi saat aplikasi sedang terbuka. Jika browser/perangkat tertutup saat waktu penutupan, aplikasi akan memproses jadwal yang terlewat saat dibuka kembali. Eksekusi tepat pukul 23.00 saat aplikasi tertutup tidak dapat dijamin oleh static HTML/PWA saja.
+## Penutupan buku
+- Snapshot otomatis setiap Senin dan Kamis pukul **23.30 WIB (Asia/Jakarta)**.
+- Snapshot menyimpan saldo setiap rekening dan laporan periode Invest.
+- Pada penutupan, hanya periode laporan Invest yang dimulai ulang. Saldo uang Invest tidak dihapus; saldo akhir menjadi saldo awal periode berikutnya.
+- Aplikasi statis ini tidak memiliki server scheduler. Aplikasi harus terbuka untuk menjalankan penutupan tepat pada waktunya. Jika terlewat karena aplikasi tertutup, snapshot yang terlewat diproses saat aplikasi dibuka kembali.
 
-## Fitur
-- Ringkasan saldo, arus kas dan pengeluaran per kategori.
-- Daftar transaksi dengan filter tanggal, jenis, dan pencarian.
-- Piutang dengan pembayaran sebagian/lunas.
-- Rekening bank, tunai, e-wallet, dan Invest.
-- Arsip penutupan buku dan detail laporan lama.
-- Backup JSON yang berisi transaksi, kategori, rekening, chat, dan arsip.
-- PWA dengan cache offline setelah kunjungan pertama.
+## Penyimpanan dan privasi
+- Data disimpan di IndexedDB pada browser/perangkat ini.
+- Tidak menggunakan Google Sheets, Apps Script, API AI eksternal, atau backend.
+- Data tidak otomatis tersinkron antarperangkat. Hapus data situs/browser dapat menghapus pencatatan.
+- Gunakan tombol Backup untuk mengunduh salinan JSON secara berkala.
+- Perintah chat diproses secara lokal berdasarkan format yang didukung; ini bukan chatbot AI generatif.
+
+## Catatan pembaruan
+Pada migrasi dari versi sebelumnya, data piutang, transaksi pinjaman/pembayaran piutang, dan pesan chat terkait dihapus. Transaksi pemasukan, pengeluaran, transfer, saldo rekening, serta arsip penutupan buku dipertahankan dan dibersihkan dari kolom kategori/piutang.
 
 ## Menjalankan
 Host file melalui HTTPS static hosting seperti GitHub Pages atau Cloudflare Pages. Untuk pengujian lokal gunakan local server, bukan `file://`.
-
-## Catatan privasi dan backup
-Tidak ada Google Sheets, Apps Script, database cloud, atau API eksternal. Data tidak otomatis sinkron antarperangkat. Browser clear-data, penghapusan data situs, atau kehilangan perangkat dapat menghapus data lokal. Unduh backup JSON secara berkala.
