@@ -85,7 +85,12 @@
             <span id="selectedBalanceLabel">Saldo rekening</span>
             <strong id="selectedAccountBalance">Rp0</strong>
             <button id="resetVivi" class="vivi-reset" type="button" hidden>Reset Vivi</button>
+            <button id="resetLivin" class="vivi-reset livin-reset" type="button" hidden>Reset Livin</button>
           </div>
+        </div>
+        <div class="livin-filter" id="livinFilterPanel" hidden>
+          <label><span>DARI</span><input id="livinDateFrom" type="date"></label>
+          <label><span>SAMPAI</span><input id="livinDateTo" type="date"></label>
         </div>
         <div class="ledger-count-row"><strong>Catatan transaksi</strong><span id="ledgerCount">0 catatan</span></div>
         <div class="ledger-scroll">
@@ -97,6 +102,11 @@
               <tr><td colspan="3" class="empty-row">Memuat neraca...</td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="livin-total-footer" id="livinTotalFooter" hidden>
+          <div><span>MASUK</span><strong id="livinFooterIn">+Rp0</strong></div>
+          <div><span>KELUAR</span><strong id="livinFooterOut">−Rp0</strong></div>
+          <div class="livin-net-box"><span>HASIL AKHIR</span><strong id="livinFooterNet" class="livin-total-net">Rp0</strong></div>
         </div>
         <p class="ledger-note">Koreksi transaksi lewat chat menggunakan ID kecil di bawah saldo.</p>
       </section>
@@ -116,7 +126,7 @@
             <input id="chatInput" type="text" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ketik: bc +200-100" aria-label="Ketik transaksi" required>
             <button type="submit" aria-label="Kirim pesan">➤</button>
           </form>
-          <p class="chat-hint"><b>bc</b> BCA · <b>br</b> BRI · <b>in</b> Invest · <b>Vivi</b> +340</p>
+          <p class="chat-hint"><b>bc</b> BCA · <b>br</b> BRI · <b>in</b> Invest · <b>Vivi</b> +340 · <b>Livin</b> +200-500</p>
         </div>
       </section>
     </main>
