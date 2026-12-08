@@ -778,7 +778,7 @@
   }
 
   function exportData() {
-    const backup = { app: "E-Money", schemaVersion: 3, exportedAt: new Date().toISOString(), data: {
+    const backup = { app: "E-Money", schemaVersion: 4, exportedAt: new Date().toISOString(), data: {
       accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
     } };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -891,7 +891,7 @@
       bindEvents();
       renderAll();
       if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Pilih rekening di kiri. Contoh: bc +200-100 untuk BCA, br -50 untuk BRI, atau in +220 untuk Invest.");
+        saveChatMessage("assistant", "Pilih rekening di kiri. Gunakan bc, br, in, atau pilih Vivi dan ketik +340 untuk kalkulasi Mandiri/Vivi.");
         await persist(); renderChat();
       }
       window.setInterval(() => processBookkeepingSchedule().catch(error => console.error(error)), 30000);
