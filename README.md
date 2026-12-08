@@ -1,25 +1,46 @@
 # E-Money — Personal Finance
 
-Aplikasi web pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
+Aplikasi web keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript dengan penyimpanan lokal.
 
-## Fitur versi pertama
-- Dashboard saldo, pemasukan, pengeluaran, dan sisa piutang.
-- Pencatatan pemasukan dan pengeluaran dengan kategori fleksibel.
-- Rekening/dompet dengan saldo awal dan transfer antar rekening.
-- Piutang dengan pembayaran sebagian dan pelunasan.
-- Riwayat transaksi dan filter bulan/jenis/pencarian.
-- Backup dan restore data JSON.
-- IndexedDB untuk penyimpanan lokal browser.
-- Service worker untuk penggunaan offline setelah kunjungan pertama.
+## Prinsip aplikasi
+- Dashboard, transaksi, rekening, piutang, dan arsip bersifat baca saja.
+- Perubahan data keuangan dilakukan melalui Chatbot Keuangan.
+- Chatbot menggunakan command lokal yang diproses di browser; tidak ada API AI eksternal dan tidak ada data keuangan yang dikirim ke server.
+- Data tersimpan di IndexedDB pada browser/perangkat ini.
 
-## Jalankan
-Bisa dibuka melalui static hosting HTTPS, misalnya GitHub Pages atau Cloudflare Pages. Untuk pengujian lokal, gunakan local server (bukan file://) agar IndexedDB dan Service Worker bekerja sesuai dukungan browser.
+## Contoh command
+- `BCA +220` — pemasukan Rp220.000 ke rekening BCA Pribadi.
+- `BRI -240` — pengeluaran Rp240.000 dari rekening BRI.
+- `pemasukan Investasi BCA +220` — kategori Investasi, masuk BCA.
+- `pengeluaran Makan BRI -50` — pengeluaran kategori Makanan.
+- `piutang Andi BRI 500` — pinjaman Rp500.000 dari rekening BRI.
+- `bayar piutang Andi BCA 100` — terima cicilan Rp100.000 ke BCA.
+- `transfer BCA ke BRI 300` — transfer Rp300.000.
+- `rekening tambah Jago bank 0` — tambah rekening.
+- `kategori pemasukan tambah Bonus` — tambah kategori.
+- `koreksi transaksi terakhir nominal 250` — koreksi nominal transaksi sederhana.
+- `hapus transaksi terakhir` — hapus transaksi pemasukan/pengeluaran terakhir.
+- `saldo BCA`, `laporan`, `arsip`, `bantuan`.
 
-## Penyimpanan & privasi
-Data disimpan di IndexedDB pada browser/perangkat yang digunakan. Tidak ada Google Sheets, Apps Script, database cloud, atau API pihak ketiga. Data tidak otomatis sinkron antarperangkat. Lakukan backup JSON secara berkala.
+Nominal tanpa pemisah ditafsirkan dalam ribuan rupiah (contoh `220` = Rp220.000). Nominal dengan pemisah ribuan Indonesia seperti `220.000` dibaca sebagai Rp220.000.
 
-## Catatan perhitungan
-- Saldo rekening = saldo awal + pemasukan - pengeluaran + transfer masuk - transfer keluar - pinjaman yang diberikan + pembayaran piutang yang diterima.
-- Piutang adalah aset terpisah; nominal pinjaman tidak dihitung sebagai pengeluaran konsumtif.
-- Pembayaran piutang menambah saldo rekening dan mengurangi sisa piutang, tetapi tidak dihitung sebagai pemasukan baru.
-- Transfer antar rekening tidak dihitung sebagai pemasukan atau pengeluaran.
+## Jadwal pembukuan
+- Senin dan Kamis pukul 23.00 WIB (Asia/Jakarta).
+- Aplikasi menyimpan arsip bertanggal untuk saldo seluruh rekening dan ringkasan periode Invest.
+- Hanya periode pembukuan rekening bertipe Invest yang dimulai ulang. Saldo uang sebenarnya tidak dihapus; saldo akhir menjadi saldo awal periode berikutnya.
+- Karena aplikasi tidak memakai backend/server dan hanya menyimpan data di browser, jadwal dapat dieksekusi saat aplikasi sedang terbuka. Jika browser/perangkat tertutup saat waktu penutupan, aplikasi akan memproses jadwal yang terlewat saat dibuka kembali. Eksekusi tepat pukul 23.00 saat aplikasi tertutup tidak dapat dijamin oleh static HTML/PWA saja.
+
+## Fitur
+- Ringkasan saldo, arus kas dan pengeluaran per kategori.
+- Daftar transaksi dengan filter tanggal, jenis, dan pencarian.
+- Piutang dengan pembayaran sebagian/lunas.
+- Rekening bank, tunai, e-wallet, dan Invest.
+- Arsip penutupan buku dan detail laporan lama.
+- Backup JSON yang berisi transaksi, kategori, rekening, chat, dan arsip.
+- PWA dengan cache offline setelah kunjungan pertama.
+
+## Menjalankan
+Host file melalui HTTPS static hosting seperti GitHub Pages atau Cloudflare Pages. Untuk pengujian lokal gunakan local server, bukan `file://`.
+
+## Catatan privasi dan backup
+Tidak ada Google Sheets, Apps Script, database cloud, atau API eksternal. Data tidak otomatis sinkron antarperangkat. Browser clear-data, penghapusan data situs, atau kehilangan perangkat dapat menghapus data lokal. Unduh backup JSON secara berkala.
