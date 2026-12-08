@@ -349,11 +349,12 @@
       "piutang Andi BRI 500  → pinjaman Rp500.000",
       "bayar piutang Andi BCA 100",
       "transfer BCA ke BRI 300",
-      "saldo BCA  |  laporan  |  arsip",
+      "saldo BCA  |  saldo awal BCA 2500  |  laporan  |  arsip",
       "rekening tambah Jago bank 0",
       "kategori pemasukan tambah Bonus",
       "koreksi transaksi terakhir nominal 250",
       "koreksi transaksi [ID] kategori Makanan",
+      "koreksi transaksi [ID] tanggal 2026-12-08",
       "koreksi piutang Andi nominal 550",
       "rekening ubah BCA Pribadi menjadi BCA Utama",
       "kategori ubah pemasukan Bonus menjadi Bonus Investasi",
@@ -373,6 +374,17 @@
     const lowerWithoutAmount = normalizeText(textWithoutAmount);
 
     if (/^(bantuan|help|command|perintah|halo|hai)$/.test(normalized)) return buildHelpText();
+
+    if (/^(saldo awal|koreksi saldo awal)\s+/.test(normalized)) {
+      if (signedAmount === null || signedAmount < 0) return "Format saldo awal: saldo awal BCA 2500 (berarti Rp2.500.000).";
+      const mentions = findAccountMentions(textWithoutAmount);
+      if (!mentions.length) return "Rekening tidak ditemukan. Contoh: saldo awal BCA 2500";
+      const account = mentions[0].account;
+      account.openingBalance = Math.abs(signedAmount);
+      if (account.type === "investment") account.periodOpeningBalance = accountBalance(account.id);
+      await persist(); renderAll();
+      return "Saldo awal rekening " + account.name + " diatur menjadi " + money(account.openingBalance) + ". Ini bukan pemasukan dan tidak menambah laporan pendapatan.";
+    }
 
     if (/^(saldo|cek saldo|daftar rekening)(\s|$)|^rekening\s*$/.test(normalized)) {
       const mentions = findAccountMentions(textWithoutAmount);
@@ -445,6 +457,20 @@
       data.categories[type].push(name);
       await persist(); renderCategories();
       return "Kategori " + name + " berhasil ditambahkan ke " + (type === "income" ? "pemasukan" : "pengeluaran") + ".";
+    }
+
+    const dateCorrection = raw.match(/^(?:koreksi|ubah|edit)\s+transaksi\s+(.+?)\s+tanggal\s+(\d{4}-\d{2}-\d{2})$/i);
+    if (dateCorrection) {
+      const idPart = normalizeText(dateCorrection[1]);
+      const parsedDate = new Date(dateCorrection[2] + "T00:00:00");
+      if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== dateCorrection[2]) return "Format tanggal harus YYYY-MM-DD dan merupakan tanggal yang valid.";
+      const candidates = data.transactions.filter(tx => ["income", "expense"].includes(tx.type));
+      const target = idPart === "terakhir" || idPart === "last" ? candidates.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))[0] : candidates.find(tx => tx.id === idPart || tx.id.startsWith(idPart));
+      if (!target) return "Transaksi tidak ditemukan.";
+      target.date = dateCorrection[2];
+      target.updatedAt = new Date().toISOString();
+      await persist(); renderAll();
+      return "Tanggal transaksi " + target.id.slice(0, 8) + " diubah menjadi " + formatDate(target.date) + ".";
     }
 
     if (/^(koreksi|ubah|edit)\s+transaksi\s+/.test(normalized)) {
