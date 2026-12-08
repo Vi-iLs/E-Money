@@ -1,6 +1,6 @@
 # E-Money — Catatan Keuangan
 
-Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript. Tampilan utama berupa satu layar chat dan neraca rekening tiga kolom.
+Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript. Tampilan utama memiliki tiga kolom: pilihan rekening dan ringkasan di kiri, neraca di tengah, serta chatbot di kanan.
 
 ## Cara menggunakan
 - Pilih rekening di bagian atas: BCA Pribadi, BRI, atau Invest.
@@ -9,6 +9,7 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - Pintasan rekening: `bc` = BCA Pribadi, `br` = BRI, `in` = Invest.
 - Satu chat dapat berisi beberapa nominal bertanda secara berurutan, misalnya `bc +200-100-50+1000-70`. Setiap nilai menjadi transaksi terpisah dan diproses sesuai urutan.
 - Saldo rekening dihitung otomatis dari saldo awal, transaksi, dan transfer.
+- Ringkasan kiri menggabungkan transaksi pemasukan dan pengeluaran BCA Pribadi + BRI saja; Invest dan transfer tidak masuk ke total arus kas utama. Sisa saldo gabungan BCA + BRI ditampilkan terpisah.
 
 ## Contoh perintah chat
 - `bc +220` — pemasukan Rp220.000 ke BCA Pribadi.
@@ -33,8 +34,9 @@ Nominal tanpa pemisah dianggap ribuan rupiah: `220` = Rp220.000. Format `220.000
 
 ## Penutupan buku
 - Snapshot otomatis setiap Senin dan Kamis pukul **23.30 WIB (Asia/Jakarta)**.
-- Snapshot menyimpan saldo setiap rekening dan laporan periode Invest.
-- Pada penutupan, hanya periode laporan Invest yang dimulai ulang. Saldo uang Invest tidak dihapus; saldo akhir menjadi saldo awal periode berikutnya.
+- Snapshot menyimpan saldo penutupan setiap rekening serta ringkasan Invest (uang masuk, uang keluar, dan saldo akhir sebelum reset).
+- Setelah snapshot tersimpan, saldo aktif setiap rekening Invest disesuaikan menjadi **Rp0**. Sisa saldo tidak dibawa ke periode berikutnya.
+- Ringkasan periode lama tetap tersimpan di bagian **Ringkasan Invest** di panel kiri dan dapat ditinjau kembali.
 - Aplikasi statis ini tidak memiliki server scheduler. Aplikasi harus terbuka untuk menjalankan penutupan tepat pada waktunya. Jika terlewat karena aplikasi tertutup, snapshot yang terlewat diproses saat aplikasi dibuka kembali.
 
 ## Penyimpanan dan privasi
