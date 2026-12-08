@@ -28,10 +28,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const makeId = () => (crypto && crypto.randomUUID ? crypto.randomUUID() : "id_" + Date.now() + "_" + Math.random().toString(16).slice(2));
-  const today = () => {
-    const d = new Date();
-    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-  };
+  const today = () => jakartaDateKey(new Date());
   const currentMonth = () => today().slice(0, 7);
   const money = value => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value || 0));
   const numberValue = value => Math.round(Number(value || 0));
@@ -1162,7 +1159,7 @@
     document.addEventListener("keydown", event => { if (event.key === "Escape") closeModal(); });
   }
   async function init() {
-    $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date());
+    $("#todayLabel").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date());
     try {
       if (!("indexedDB" in window)) throw new Error("Browser ini tidak mendukung IndexedDB.");
       await openDatabase();
