@@ -18,7 +18,13 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - `bc +200-100-50+1000-70` — lima transaksi masuk/keluar secara berurutan.
 - `pemasukan Gaji BCA +220` — catat pemasukan dengan keterangan Gaji.
 - `pengeluaran Makan BRI -50` — catat pengeluaran dengan keterangan Makan.
-- `transfer BCA ke BRI 300` — pindahkan Rp300.000.
+- `transfer BCA ke BRI 300` — pindahkan Rp300.000 dari BCA ke BRI.
+- `bc in -500` — pindahkan Rp500.000 dari BCA ke Invest (Invest menerima dana, BCA berkurang).
+- `br in -500` — pindahkan Rp500.000 dari BRI ke Invest.
+- `br ke bc -200` — pindahkan Rp200.000 dari BRI ke BCA.
+- `bc in +500` — arah sebaliknya: Invest memindahkan Rp500.000 kembali ke BCA.
+- Untuk format dua rekening, tanda minus berarti rekening pertama mengirim ke rekening kedua; tanda plus berarti rekening kedua mengirim kembali ke rekening pertama. Rangkaian beberapa nominal juga didukung, misalnya `bc in -500+100-50`.
+- Transfer antar BCA/BRI tidak dihitung sebagai pemasukan atau pengeluaran baru. Perpindahan antara BCA/BRI dan Invest masuk/keluar dalam ringkasan gabungan BCA+BRI. Transfer hanya dicatat bila saldo sumber mencukupi.
 - `saldo BCA` — lihat saldo rekening.
 - `saldo awal BCA 2500` — atur saldo awal Rp2.500.000.
 - `rekening tambah Jago bank 0` — buat rekening.
