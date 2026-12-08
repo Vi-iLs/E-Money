@@ -18,7 +18,7 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - `in +220` — pemasukan Rp220.000 ke Invest.
 - Pilih tab `Vivi`, lalu ketik `+340` untuk mencatat Mandiri +Rp455.000 dan Vivi +Rp230.000.
 - Rumus Vivi: input × 69; Mandiri = (hasil × 3%) − 250, dibulatkan ke atas ke kelipatan 5; Vivi = hasil × 1%, dibulatkan ke bawah ke kelipatan 5.
-- `+340-100+200` saat tab Vivi dipilih memproses tiga hitungan secara berurutan.
+- `+340+100+200` saat tab Vivi dipilih memproses tiga hitungan secara berurutan.
 - Tombol `Reset Vivi` hanya menghapus riwayat kalkulasi Vivi; rekening dan transaksi bank tidak berubah.
 - `bc +200-100-50+1000-70` — lima transaksi masuk/keluar secara berurutan.
 - `pemasukan Gaji BCA +220` — catat pemasukan dengan keterangan Gaji.
