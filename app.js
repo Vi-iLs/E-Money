@@ -8,7 +8,7 @@
       { id: "acc_bri", name: "BRI", type: "bank", openingBalance: 0, createdAt: new Date().toISOString() },
       { id: "acc_invest", name: "Invest", type: "investment", openingBalance: 0, createdAt: new Date().toISOString(), periodStartAt: new Date().toISOString(), periodOpeningBalance: 0, periodNumber: 1 }
     ],
-    transactions: [], chatLog: [], ui: { selectedAccountId: "acc_bca" },
+    transactions: [], chatLog: [], viviEntries: [], ui: { selectedAccountId: "acc_bca" },
     bookkeeping: { lastCheckedAt: new Date().toISOString(), snapshots: [] }
   };
   let db, data;
@@ -29,7 +29,8 @@
     return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short" }).format(new Date(y, m - 1, d));
   };
   const accountName = id => data.accounts.find(account => account.id === id)?.name || "Rekening tidak ditemukan";
-  const selectedAccount = () => data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0];
+  const isViviSelected = () => data?.ui?.selectedAccountId === "special:vivi";
+  const selectedAccount = () => isViviSelected() ? null : (data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0]);
   const escapeRegExp = value => value.replace(/[|\\{}()[\]^$+*?.-]/g, "\\$&");
 
   function normalizeText(value) {
@@ -65,6 +66,24 @@
       result = result.slice(0, item.index) + " " + result.slice(item.index + item.length);
     }
     return result.replace(/\s+/g, " ").trim();
+  }
+  function roundUpToFive(value) {
+    return Math.ceil((Number(value) - 1e-9) / 5) * 5;
+  }
+  function roundDownToFive(value) {
+    return Math.floor((Number(value) + 1e-9) / 5) * 5;
+  }
+  function calculateViviAmounts(inputAmount) {
+    const direction = inputAmount < 0 ? -1 : 1;
+    const nominalInThousands = Math.abs(Number(inputAmount || 0)) / 1000;
+    const multiplied = nominalInThousands * 69;
+    const mandiriRaw = multiplied * 0.03 - 250;
+    const viviRaw = multiplied * 0.01;
+    return {
+      mandiriAmount: roundUpToFive(mandiriRaw) * 1000 * direction,
+      viviAmount: roundDownToFive(viviRaw) * 1000 * direction,
+      multiplied
+    };
   }
   function formatTime(value) {
     if (!value) return "jam tidak tersedia";
@@ -326,10 +345,12 @@
     $("#scheduleStatus").textContent = "Tutup buku Senin & Kamis pukul 23.30 WIB · berikutnya " + label + ". Aplikasi perlu terbuka; jika terlewat, diproses saat dibuka kembali.";
   }
   function renderAccountTabs() {
-    $("#accountTabs").innerHTML = data.accounts.map(account =>
+    const accounts = data.accounts.map(account =>
       '<button class="account-tab ' + (account.id === data.ui.selectedAccountId ? "active" : "") + '" data-account="' + escapeHtml(account.id) + '">' +
       escapeHtml(account.name) + (account.type === "investment" ? '<small>INVEST</small>' : "") + '</button>'
     ).join("");
+    const vivi = '<button class="account-tab account-tab-vivi ' + (isViviSelected() ? "active" : "") + '" data-account="special:vivi">Vivi <small>HITUNG</small></button>';
+    $("#accountTabs").innerHTML = accounts + vivi;
   }
   function signedMoney(value) {
     const number = Number(value || 0);
@@ -377,14 +398,52 @@
   }
   function renderSummary() {
     const account = selectedAccount();
+    const resetButton = $("#resetVivi");
+    if (isViviSelected()) {
+      const entries = data.viviEntries || [];
+      const mandiriTotal = entries.reduce((sum, item) => sum + Number(item.mandiriAmount || 0), 0);
+      const viviTotal = entries.reduce((sum, item) => sum + Number(item.viviAmount || 0), 0);
+      $("#selectedAccountName").textContent = "Vivi · Catatan hitungan";
+      $("#selectedAccountBalance").textContent = "M " + signedMoney(mandiriTotal) + " · V " + signedMoney(viviTotal);
+      $("#selectedBalanceLabel").textContent = "Total akumulasi";
+      $("#periodLabel").textContent = "Terpisah dari saldo BCA, BRI, dan Invest";
+      resetButton.hidden = false;
+      resetButton.disabled = entries.length === 0;
+      return;
+    }
+    if (resetButton) resetButton.hidden = true;
     if (!account) return;
     $("#selectedAccountName").textContent = account.name;
     $("#selectedAccountBalance").textContent = money(accountBalance(account.id));
+    $("#selectedBalanceLabel").textContent = "Saldo rekening";
     $("#periodLabel").textContent = account.type === "investment"
       ? "Periode Invest " + (account.periodNumber || 1) + " · dimulai dari Rp0"
       : "Saldo berjalan · seluruh catatan";
   }
+  function renderViviLedger() {
+    const entries = [...(data.viviEntries || [])].sort((a, b) =>
+      (a.date || "").localeCompare(b.date || "") || (a.createdAt || "").localeCompare(b.createdAt || "")
+    );
+    let mandiriRunning = 0, viviRunning = 0;
+    const rows = entries.map(item => {
+      mandiriRunning += Number(item.mandiriAmount || 0);
+      viviRunning += Number(item.viviAmount || 0);
+      return { item, mandiriRunning, viviRunning };
+    }).reverse();
+    $("#ledgerHead").innerHTML = '<tr><th scope="col">NOMINAL INPUT</th><th scope="col">MANDIRI</th><th scope="col">VIVI</th></tr>';
+    $("#ledgerCount").textContent = entries.length + " catatan hitungan";
+    $("#ledgerRows").innerHTML = rows.length ? rows.map(({item,mandiriRunning,viviRunning}) => {
+      const stamp = formatShortDate(item.date) + " · " + formatTime(item.createdAt);
+      return '<tr>' +
+        '<td><div class="flow-cell"><small>' + stamp + '</small><strong>Input</strong><b>' + signedMoney(item.inputAmount) + '</b></div></td>' +
+        '<td><div class="flow-cell income-cell"><b>' + signedMoney(item.mandiriAmount) + '</b><small>Total: ' + money(mandiriRunning) + '</small></div></td>' +
+        '<td><div class="flow-cell income-cell"><b>' + signedMoney(item.viviAmount) + '</b><small>Total: ' + money(viviRunning) + '</small></div></td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada hitungan Vivi. Ketik +340 di chat.</td></tr>';
+  }
   function renderLedger() {
+    if (isViviSelected()) { renderViviLedger(); return; }
+    $("#ledgerHead").innerHTML = '<tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SISA UANG</th></tr>';
     const account = selectedAccount();
     if (!account) {
       $("#ledgerRows").innerHTML = '<tr><td colspan="3" class="empty-row">Belum ada rekening.</td></tr>';
@@ -436,6 +495,9 @@
       "br -240  → pengeluaran Rp240.000 dari BRI",
       "in +220  → pemasukan Rp220.000 ke Invest",
       "bc +200-100-50  → tiga transaksi dicatat berurutan",
+      "Pilih Vivi lalu ketik +340 untuk menghitung Mandiri +455 dan Vivi +230.",
+      "Rumus: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); Vivi = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
+      "Reset Vivi hanya menghapus catatan hitungan Vivi; rekening bank tidak berubah.",
       "bc in -500  → pindahkan Rp500.000 dari BCA ke Invest",
       "bc in +500  → pindahkan Rp500.000 dari Invest ke BCA",
       "br in -500  → pindahkan Rp500.000 dari BRI ke Invest",
@@ -655,6 +717,29 @@
     }
 
     const sequence = parseSignedAmountSequence(raw);
+    const sequenceLabel = stripSignedAmountSequence(raw, sequence);
+    const explicitVivi = /^vivi$/i.test(sequenceLabel);
+    if (sequence.length && (isViviSelected() || explicitVivi)) {
+      if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340-200.";
+      const baseTime = Date.now();
+      const created = sequence.map((item, index) => {
+        const calculated = calculateViviAmounts(item.amount);
+        const timestamp = new Date(baseTime + index);
+        const entry = {
+          id: makeId(), inputAmount: item.amount,
+          mandiriAmount: calculated.mandiriAmount, viviAmount: calculated.viviAmount,
+          multiplied: calculated.multiplied,
+          date: jakartaDateKey(timestamp), createdAt: timestamp.toISOString()
+        };
+        data.viviEntries ||= [];
+        data.viviEntries.push(entry);
+        return entry;
+      });
+      await persist(); renderAll();
+      return created.map(item => "Input " + signedMoney(item.inputAmount) +
+        " → Mandiri " + signedMoney(item.mandiriAmount) + " · Vivi " + signedMoney(item.viviAmount)).join("\n") +
+        "\n" + created.length + " hitungan disimpan di catatan Vivi. Rekening bank tidak berubah.";
+    }
     if (!sequence.length) return "Perintah belum dikenali. Gunakan contoh bc +200-100 atau ketik bantuan.";
     const mentions = findAccountMentions(stripSignedAmountSequence(raw, sequence));
     const account = mentions.length ? mentions[0].account : selectedAccount();
@@ -693,7 +778,7 @@
 
   function exportData() {
     const backup = { app: "E-Money", schemaVersion: 3, exportedAt: new Date().toISOString(), data: {
-      accounts: data.accounts, transactions: data.transactions, chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
+      accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
     } };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob), link = document.createElement("a");
@@ -733,6 +818,14 @@
       data.ui.selectedAccountId = account.dataset.account;
       persist().then(renderAll);
     });
+    $("#resetVivi").addEventListener("click", async () => {
+      if (!(data.viviEntries || []).length) return;
+      if (!window.confirm("Reset semua catatan hitungan Vivi? Rekening bank dan transaksi lain tidak akan berubah.")) return;
+      data.viviEntries = [];
+      await persist();
+      renderAll();
+      toast("Catatan Vivi sudah direset. Rekening bank tidak berubah.");
+    });
     $("#chatForm").addEventListener("submit", event => { event.preventDefault(); submitChat($("#chatInput").value); });
     $("#clearChat").addEventListener("click", async () => {
       data.chatLog = [];
@@ -765,7 +858,7 @@
       await openDatabase(); data = await readState();
       if (!data) data = structuredClone(DEFAULT_DATA);
       data.accounts ||= structuredClone(DEFAULT_DATA.accounts);
-      data.transactions ||= []; data.chatLog ||= [];
+      data.transactions ||= []; data.chatLog ||= []; data.viviEntries ||= [];
       data.ui ||= { selectedAccountId: "acc_bca" };
       data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
       data.bookkeeping.snapshots ||= [];
