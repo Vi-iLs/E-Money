@@ -342,6 +342,12 @@
       const amount = Number(tx.amount || 0);
       if (tx.type === "income" && coreIds.has(tx.accountId)) income += amount;
       else if (tx.type === "expense" && coreIds.has(tx.accountId)) expense += amount;
+      else if (tx.type === "transfer") {
+        const fromCore = coreIds.has(tx.fromAccountId);
+        const toCore = coreIds.has(tx.toAccountId);
+        if (fromCore && !toCore) expense += amount;
+        else if (!fromCore && toCore) income += amount;
+      }
     });
     const balance = data.accounts.filter(account => coreIds.has(account.id))
       .reduce((sum, account) => sum + accountBalance(account.id), 0);
@@ -430,6 +436,12 @@
       "br -240  → pengeluaran Rp240.000 dari BRI",
       "in +220  → pemasukan Rp220.000 ke Invest",
       "bc +200-100-50  → tiga transaksi dicatat berurutan",
+      "bc in -500  → pindahkan Rp500.000 dari BCA ke Invest",
+      "bc in +500  → pindahkan Rp500.000 dari Invest ke BCA",
+      "br in -500  → pindahkan Rp500.000 dari BRI ke Invest",
+      "br bc -500  → pindahkan Rp500.000 dari BRI ke BCA",
+      "bc br +500  → pindahkan Rp500.000 dari BRI ke BCA",
+      "Format dua rekening: minus = rekening pertama mengirim; plus = rekening kedua mengirim.",
       "pemasukan Gaji BCA +220",
       "pengeluaran Makan BRI -50",
       "transfer BCA ke BRI 300",
@@ -590,6 +602,49 @@
       data.transactions.push({ id: makeId(), type: "transfer", description: "Transfer " + from.name + " ke " + to.name, amount, date: today(), fromAccountId: from.id, toAccountId: to.id, createdAt: new Date().toISOString() });
       await persist(); renderAll();
       return "Transfer " + money(amount) + " dari " + from.name + " ke " + to.name + " dicatat.";
+    }
+
+    const pairSequence = parseSignedAmountSequence(raw);
+    const pairText = stripSignedAmountSequence(raw, pairSequence);
+    const pairMentions = findAccountMentions(pairText);
+    if (pairMentions.length >= 2 && pairSequence.length) {
+      const first = pairMentions[0].account;
+      const second = pairMentions[1].account;
+      if (first.id === second.id) return "Pilih dua rekening yang berbeda.";
+      const simulated = new Map([[first.id, accountBalance(first.id)], [second.id, accountBalance(second.id)]]);
+      const planned = [];
+      for (const item of pairSequence) {
+        const from = item.amount < 0 ? first : second;
+        const to = item.amount < 0 ? second : first;
+        const amount = Math.abs(item.amount);
+        const available = simulated.has(from.id) ? simulated.get(from.id) : accountBalance(from.id);
+        if (available < amount) {
+          return "Saldo " + from.name + " tidak cukup untuk memindahkan " + money(amount) +
+            ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
+        }
+        simulated.set(from.id, available - amount);
+        simulated.set(to.id, (simulated.has(to.id) ? simulated.get(to.id) : accountBalance(to.id)) + amount);
+        planned.push({ from, to, amount });
+      }
+      const baseTime = Date.now();
+      const created = planned.map((item, index) => {
+        const timestamp = new Date(baseTime + index);
+        const tx = {
+          id: makeId(), type: "transfer",
+          description: "Pindah dana " + item.from.name + " → " + item.to.name,
+          amount: item.amount, date: jakartaDateKey(timestamp),
+          fromAccountId: item.from.id, toAccountId: item.to.id,
+          createdAt: timestamp.toISOString(), note: "Transfer internal; bukan pemasukan atau pengeluaran baru."
+        };
+        data.transactions.push(tx);
+        return tx;
+      });
+      await persist(); renderAll();
+      const total = planned.reduce((sum, item) => sum + item.amount, 0);
+      const directionList = [...new Set(planned.map(item => item.from.name + " → " + item.to.name))].join("; ");
+      return created.length + " perpindahan dana dicatat: " + directionList +
+        ". Total dipindahkan: " + money(total) + ". Saldo " + first.name + ": " + money(accountBalance(first.id)) +
+        "; saldo " + second.name + ": " + money(accountBalance(second.id)) + ".";
     }
 
     const sequence = parseSignedAmountSequence(raw);
