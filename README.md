@@ -6,7 +6,7 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - Pilih rekening di bagian atas: BCA Pribadi, BRI, atau Invest.
 - Ketik transaksi melalui chat. Tidak ada formulir edit pada tabel.
 - Setiap transaksi mencatat tanggal dan jam (WIB) dan ditampilkan pada baris neraca.
-- Pintasan rekening: `bc` = BCA Pribadi, `br` = BRI, `in` = Invest.
+- Pintasan rekening: `bc` = BCA Pribadi, `br` = BRI, `in` = Invest. Mode khusus: `V` = Vivi dan `L` = Livin.
 - Satu chat dapat berisi beberapa nominal bertanda secara berurutan, misalnya `bc +200-100-50+1000-70`. Setiap nilai menjadi transaksi terpisah dan diproses sesuai urutan.
 - Saldo rekening dihitung otomatis dari saldo awal, transaksi, dan transfer.
 - Pilihan **Vivi** adalah kalkulator catatan pribadi yang terpisah dari semua rekening bank. Nilai Mandiri dan Vivi tidak mengubah saldo BCA, BRI, maupun Invest.
@@ -17,12 +17,11 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - `bc +220` — pemasukan Rp220.000 ke BCA Pribadi.
 - `br -240` — pengeluaran Rp240.000 dari BRI.
 - `in +220` — pemasukan Rp220.000 ke Invest.
-- Pilih tab `Vivi`, lalu ketik `+340` untuk mencatat Mandiri +Rp455.000 dan Vivi +Rp230.000.
+- Ketik `V` untuk memilih mode Vivi, lalu `+340` untuk mencatat Mandiri +Rp455.000 dan Vivi +Rp230.000. Bisa juga langsung `V +340`.
 - Rumus Vivi: input × 69; Mandiri = (hasil × 3%) − 250, dibulatkan ke atas ke kelipatan 5; Vivi = hasil × 1%, dibulatkan ke bawah ke kelipatan 5.
 - `+340+100+200` saat tab Vivi dipilih memproses tiga hitungan secara berurutan.
 - Tombol `Reset Vivi` hanya menghapus riwayat kalkulasi Vivi; rekening dan transaksi bank tidak berubah.
-- Pilih tab `Livin`, lalu ketik `+200+500-800` untuk menyimpan tiga angka secara berurutan.
-- Ketik `livin +200+500-800` juga dapat digunakan tanpa memilih tab Livin terlebih dahulu.
+- Ketik `L` untuk memilih mode Livin, lalu `+200+500-800` untuk menyimpan tiga angka secara berurutan. Bisa juga langsung `L +200+500-800` tanpa memilih tab.
 - Di Livin, kalender `Dari` dan `Sampai` memfilter tanggal catatan. Footer menampilkan total masuk, total keluar, dan hasil bersih untuk rentang tersebut.
 - Tombol `Reset Livin` menghapus semua catatan Livin saja; tidak mengubah saldo rekening atau catatan Vivi.
 - `bc +200-100-50+1000-70` — lima transaksi masuk/keluar secara berurutan.
