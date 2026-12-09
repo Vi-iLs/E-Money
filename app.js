@@ -201,6 +201,10 @@
     const number = Number(value || 0);
     return (number > 0 ? "+" : number < 0 ? "−" : "") + money(Math.abs(number));
   }
+  function formatViviInput(value) {
+    const units = Number(value || 0) / 1000;
+    return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(units);
+  }
   function setRangeFooter(labels,values){for(let i=0;i<3;i++){ $("#rangeSummaryLabel"+(i+1)).textContent=labels[i];$("#rangeSummaryValue"+(i+1)).textContent=values[i];}}
   function getInvestmentLedgerRows(account) {
     if (!account) return [];
@@ -221,6 +225,7 @@
       $("#selectedAccountName").textContent="L";$("#selectedAccountBalance").textContent=signedMoney(net);
       $("#selectedBalanceLabel").textContent="Hasil bersih rentang";$("#periodLabel").textContent=entries.length+" catatan · "+rangeLabel;
       resetVivi.hidden=true;resetLivin.hidden=false;resetLivin.disabled=!(data.livinEntries||[]).length;
+      $("#rangeSummaryValue1").classList.remove("reminder-value");
       setRangeFooter(["MASUK","KELUAR","BERSIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);return;
     }
     resetLivin.hidden=true;
@@ -230,8 +235,10 @@
       $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+" · V "+signedMoney(v);
       $("#selectedBalanceLabel").textContent="Total hasil rentang";$("#periodLabel").textContent=entries.length+" hitungan · "+rangeLabel;
       resetVivi.hidden=false;resetVivi.disabled=!(data.viviEntries||[]).length;
-      setRangeFooter(["INPUT","MANDIRI","V"],[signedMoney(input),signedMoney(m),signedMoney(v)]);return;
+      $("#rangeSummaryValue1").classList.add("reminder-value");
+      setRangeFooter(["INPUT","MANDIRI","V"],[formatViviInput(input),signedMoney(m),signedMoney(v)]);return;
     }
+    $("#rangeSummaryValue1").classList.remove("reminder-value");
     resetVivi.hidden=true;const account=selectedAccount();if(!account)return;
     const entries=getInvestmentLedgerRows(account).filter(x=>inSelectedDateRange(x.date));
     const incoming=entries.filter(x=>x.side==="income").reduce((sum,x)=>sum+x.amount,0);
@@ -272,24 +279,23 @@
     const groups=groupEntriesByDate(rows,row=>recordDate(row.item));
     $("#ledgerTable").classList.remove("livin-table");
     $("#ledgerTable").classList.add("vivi-table");
-    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
+    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
     $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang · "+groups.length+" hari";
     $("#ledgerRows").innerHTML=rows.length?groups.map(group=>{
       const totalInput=group.items.reduce((sum,row)=>sum+Number(row.item.inputAmount||0),0);
-      const totalClass=totalInput>0?"positive":totalInput<0?"negative":"";
+      const inputReminder=group.items.map(row=>formatViviInput(row.item.inputAmount)).join(" · ");
+      const totalReminder=formatViviInput(totalInput);
       return group.items.map((row,index)=>{
         const item=row.item;
-        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><span>'+formatShortDate(group.date)+'</span><b class="'+totalClass+'">'+signedMoney(totalInput)+'</b></div></td>':"";
-        const inputAmount=Number(item.inputAmount||0),mandiriAmount=Number(item.mandiriAmount||0),viviAmount=Number(item.viviAmount||0);
-        const inputClass=inputAmount>0?"income-cell":inputAmount<0?"expense-cell":"";
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><small class="ledger-date-input">'+escapeHtml(inputReminder)+'</small><span>'+formatShortDate(group.date)+'</span><b class="ledger-date-total">'+escapeHtml(totalReminder)+'</b></div></td>':"";
+        const mandiriAmount=Number(item.mandiriAmount||0),viviAmount=Number(item.viviAmount||0);
         const mandiriClass=mandiriAmount>0?"income-cell":mandiriAmount<0?"expense-cell":"";
         const viviClass=viviAmount>0?"income-cell":viviAmount<0?"expense-cell":"";
         return '<tr>'+dateCell+
-          '<td><div class="flow-cell '+inputClass+'"><b>'+signedMoney(inputAmount)+'</b></div></td>'+
           '<td><div class="flow-cell '+mandiriClass+'"><b>'+signedMoney(mandiriAmount)+'</b></div></td>'+
           '<td><div class="flow-cell '+viviClass+'"><b>'+signedMoney(viviAmount)+'</b></div></td></tr>';
       }).join("");
-    }).join(""):'<tr><td colspan="4" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
+    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
   }
   function renderLedger(){
     if(isLivinSelected()){renderLivinLedger();return;}
