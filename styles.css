@@ -1147,3 +1147,68 @@ button:focus-visible,input:focus-visible{
   }
 }
 ::selection{background:#176b4b;color:#fff}
+
+/* Bookkeeping ledger rows: merge same-date cells instead of separate cards. */
+.ledger-date-cell{
+  padding:8px 7px!important;
+  border-right:1px solid var(--line-soft);
+  background:#171f19;
+  text-align:center!important;
+  vertical-align:middle!important;
+}
+.ledger-date-cell span{
+  display:inline-block;
+  color:#aab9ae;
+  font-size:10px;
+  font-weight:700;
+  line-height:1.25;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.ledger-time-cell{
+  color:var(--muted)!important;
+  font-size:10px;
+  text-align:center;
+  vertical-align:middle!important;
+  white-space:nowrap;
+}
+.entry-time{color:var(--muted-2)!important;font-size:9px!important}
+.livin-table th:nth-child(1){width:22%}
+.livin-table th:nth-child(2){width:22%}
+.livin-table th:nth-child(3){width:56%;text-align:right}
+.livin-table th:last-child{text-align:right}
+.livin-table td.amount-cell{text-align:right}
+.vivi-table th:nth-child(1){width:20%}
+.vivi-table th:nth-child(2){width:25%}
+.vivi-table th:nth-child(3){width:27.5%}
+.vivi-table th:nth-child(4){width:27.5%}
+.vivi-table td{padding-left:7px;padding-right:7px}
+.vivi-table .flow-cell{gap:3px}
+.vivi-table .flow-cell b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.vivi-table .flow-cell small{font-size:9px}
+@media(max-width:760px){
+  .ledger-date-cell{padding:6px 3px!important}
+  .ledger-date-cell span{font-size:8px;font-weight:750}
+  .ledger-time-cell{font-size:8px;padding:5px 3px!important}
+  .entry-time{font-size:8px!important}
+  .livin-table th:nth-child(1){width:23%}
+  .livin-table th:nth-child(2){width:21%}
+  .livin-table th:nth-child(3){width:56%}
+  .livin-table td{padding:6px 4px}
+  .livin-table td.amount-cell b{font-size:10px}
+  .vivi-table th:nth-child(1){width:19%}
+  .vivi-table th:nth-child(2){width:24%}
+  .vivi-table th:nth-child(3){width:28.5%}
+  .vivi-table th:nth-child(4){width:28.5%}
+  .vivi-table th{padding:0 3px;font-size:7px;letter-spacing:0}
+  .vivi-table td{padding:6px 3px}
+  .vivi-table .flow-cell{gap:2px}
+  .vivi-table .flow-cell b{font-size:8px}
+  .vivi-table .flow-cell small{font-size:7px}
+}
+@media(max-width:380px){
+  .ledger-date-cell span{font-size:7px}
+  .livin-table th{font-size:7px}
+  .vivi-table .flow-cell b{font-size:7px}
+  .vivi-table .flow-cell small{font-size:6px}
+}
