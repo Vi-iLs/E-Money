@@ -1313,24 +1313,104 @@ button:focus-visible,input:focus-visible{
 .brand-mark.force-refresh:active{transform:translateY(0)}
 .brand-mark.force-refresh:disabled{opacity:.65;cursor:wait}
 
-/* Date values in the range filter are reduced by 50% and centered in the control. */
+/* Date filter: keep native date text readable and prevent the two fields from spreading into each other. */
+.date-range-filter{
+  grid-template-columns:repeat(2,minmax(0,210px));
+  justify-content:center;
+  column-gap:clamp(14px,3vw,28px);
+}
+.date-range-filter label{width:100%;min-width:0}
 .date-range-filter input{
-  font-size:6.5px!important;
-  line-height:normal;
-  padding-top:0;
-  padding-bottom:0;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
   text-align:center;
+  font-size:13px!important;
+  line-height:normal;
 }
 .date-range-filter input::-webkit-date-and-time-value{
   min-height:1em;
   margin:0 auto;
   text-align:center;
 }
-.date-range-filter input::-webkit-datetime-edit{
-  padding:0;
-  line-height:normal;
+@media(max-width:760px){
+  .date-range-filter{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:min(100%,360px);
+    margin-inline:auto;
+    column-gap:12px;
+  }
+  .date-range-filter input{font-size:12px!important}
+}
+@media(max-width:380px){
+  .date-range-filter{
+    width:100%;
+    column-gap:8px;
+  }
+  .date-range-filter input{font-size:11px!important;padding-left:4px;padding-right:4px}
 }
 
+/* Compact grouped ledger: fewer pixels per record, more visible entries. */
+.ledger-table tbody td{
+  height:42px;
+  padding:4px 7px!important;
+}
+.ledger-table .flow-cell{gap:1px}
+.ledger-table .flow-cell strong{line-height:1.15}
+.ledger-table td.amount-cell b{font-size:10px}
+.ledger-table td.amount-cell small{margin-top:1px;font-size:7px}
+.ledger-table tbody td.ledger-date-cell{padding:3px 2px!important}
+.ledger-date-summary{
+  display:flex;
+  min-height:100%;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  padding:2px 0;
+  text-align:center;
+}
+.ledger-date-summary span{
+  display:block;
+  width:100%;
+  color:#9aaa9f;
+  font-size:9px;
+  font-weight:700;
+  line-height:1.1;
+  text-align:center;
+  white-space:nowrap;
+}
+.ledger-date-summary b{
+  display:block;
+  max-width:100%;
+  font-size:9px;
+  font-weight:850;
+  line-height:1.1;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.ledger-date-summary b.positive{color:#52d69a!important}
+.ledger-date-summary b.negative{color:#f17f77!important}
+@media(max-width:760px){
+  .ledger-table tbody td{height:35px;padding:3px 4px!important}
+  .ledger-table .flow-cell{gap:0}
+  .ledger-table .flow-cell strong{font-size:9px;line-height:1.12}
+  .ledger-table .flow-cell b{font-size:9px;line-height:1.1}
+  .ledger-table td.amount-cell{padding:3px 5px 3px 2px!important}
+  .ledger-table td.amount-cell b{font-size:9px}
+  .ledger-table td.amount-cell small{font-size:6.5px;margin-top:1px}
+  .ledger-date-summary{gap:2px}
+  .ledger-date-summary span{font-size:8px}
+  .ledger-date-summary b{font-size:8px}
+  .ledger-table.vivi-table td{padding:3px 2px!important}
+}
+@media(max-width:380px){
+  .ledger-table tbody td{height:32px;padding:2px 3px!important}
+  .ledger-table .flow-cell strong,.ledger-table .flow-cell b,.ledger-table td.amount-cell b{font-size:8px}
+  .ledger-table td.amount-cell small{font-size:6px}
+  .ledger-date-summary span,.ledger-date-summary b{font-size:7px}
+}
 /* Daily closing totals at the bottom of each date group. */
 .ledger-table tbody tr.daily-total-row td{
   height:40px;
@@ -1410,4 +1490,19 @@ button:focus-visible,input:focus-visible{
   margin:0;
   transform:translateY(-50%);
   text-align:center;
+}
+
+/* v30: Daily totals now live inside the date cell; no extra total rows are rendered. */
+.ledger-table tbody tr.daily-total-row{display:none!important}
+.ledger-table tbody td.ledger-date-cell > span{
+  position:static;
+  top:auto;
+  left:auto;
+  right:auto;
+  transform:none;
+  width:100%;
+}
+.ledger-table tbody td.ledger-date-cell{
+  position:static;
+  vertical-align:middle!important;
 }
