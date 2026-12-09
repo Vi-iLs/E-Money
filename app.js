@@ -28,7 +28,13 @@
     const [y, m, d] = value.split("-").map(Number);
     return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short" }).format(new Date(y, m - 1, d));
   };
-  const accountName = id => data.accounts.find(account => account.id === id)?.name || "Rekening tidak ditemukan";
+  const displayAccountName = account => {
+    if (!account) return "Rekening tidak ditemukan";
+    if (account.id === "acc_bca" || normalizeText(account.name) === "bca pribadi") return "BCA";
+    if (account.type === "investment" || /invest/i.test(account.name)) return "IN";
+    return account.name;
+  };
+  const accountName = id => displayAccountName(data.accounts.find(account => account.id === id));
   const isViviSelected = () => data?.ui?.selectedAccountId === "special:vivi";
   const isLivinSelected = () => data?.ui?.selectedAccountId === "special:livin";
   const selectedAccount = () => (isViviSelected() || isLivinSelected()) ? null : (data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0]);
@@ -357,10 +363,10 @@
   function renderAccountTabs() {
     const accounts = data.accounts.map(account =>
       '<button class="account-tab ' + (account.id === data.ui.selectedAccountId ? "active" : "") + '" data-account="' + escapeHtml(account.id) + '">' +
-      escapeHtml(account.name) + (account.type === "investment" ? '<small>INVEST</small>' : "") + '</button>'
+      escapeHtml(displayAccountName(account)) + '</button>'
     ).join("");
-    const vivi = '<button class="account-tab account-tab-vivi ' + (isViviSelected() ? "active" : "") + '" data-account="special:vivi">Vivi <small>HITUNG</small></button>';
-    const livin = '<button class="account-tab account-tab-livin ' + (isLivinSelected() ? "active" : "") + '" data-account="special:livin">Livin <small>CATAT</small></button>';
+    const vivi = '<button class="account-tab account-tab-vivi ' + (isViviSelected() ? "active" : "") + '" data-account="special:vivi">V</button>';
+    const livin = '<button class="account-tab account-tab-livin ' + (isLivinSelected() ? "active" : "") + '" data-account="special:livin">L</button>';
     $("#accountTabs").innerHTML = accounts + vivi + livin;
   }
   function signedMoney(value) {
@@ -416,10 +422,10 @@
     if (isLivinSelected()) {
       const entries = data.livinEntries || [];
       const total = entries.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      $("#selectedAccountName").textContent = "Livin · Catatan angka";
+      $("#selectedAccountName").textContent = "L";
       $("#selectedAccountBalance").textContent = signedMoney(total);
       $("#selectedBalanceLabel").textContent = "Total seluruh catatan";
-      $("#periodLabel").textContent = "Catatan pribadi · tidak terhubung ke rekening bank";
+      $("#periodLabel").textContent = "Catatan terpisah dari rekening";
       resetVivi.hidden = true;
       resetLivin.hidden = false;
       resetLivin.disabled = entries.length === 0;
@@ -435,21 +441,21 @@
       const entries = data.viviEntries || [];
       const mandiriTotal = entries.reduce((sum, item) => sum + Number(item.mandiriAmount || 0), 0);
       const viviTotal = entries.reduce((sum, item) => sum + Number(item.viviAmount || 0), 0);
-      $("#selectedAccountName").textContent = "Vivi · Catatan hitungan";
+      $("#selectedAccountName").textContent = "V";
       $("#selectedAccountBalance").textContent = "M " + signedMoney(mandiriTotal) + " · V " + signedMoney(viviTotal);
       $("#selectedBalanceLabel").textContent = "Total akumulasi";
-      $("#periodLabel").textContent = "Terpisah dari saldo BCA, BRI, dan Invest";
+      $("#periodLabel").textContent = "Terpisah dari saldo BCA, BRI, dan IN";
       resetVivi.hidden = false;
       resetVivi.disabled = entries.length === 0;
       return;
     }
     if (resetVivi) resetVivi.hidden = true;
     if (!account) return;
-    $("#selectedAccountName").textContent = account.name;
+    $("#selectedAccountName").textContent = displayAccountName(account);
     $("#selectedAccountBalance").textContent = money(accountBalance(account.id));
     $("#selectedBalanceLabel").textContent = "Saldo rekening";
     $("#periodLabel").textContent = account.type === "investment"
-      ? "Periode Invest " + (account.periodNumber || 1) + " · dimulai dari Rp0"
+      ? "Periode IN " + (account.periodNumber || 1) + " · dimulai dari Rp0"
       : "Saldo berjalan · seluruh catatan";
   }
   function defaultLivinFromDate() { return today().slice(0,7) + "-01"; }
@@ -560,19 +566,19 @@
   function buildHelpText() {
     return [
       "Contoh perintah:",
-      "bc +220  → pemasukan Rp220.000 ke BCA Pribadi",
+      "bc +220  → pemasukan Rp220.000 ke BCA",
       "br -240  → pengeluaran Rp240.000 dari BRI",
-      "in +220  → pemasukan Rp220.000 ke Invest",
+      "in +220  → pemasukan Rp220.000 ke IN",
       "bc +200-100-50  → tiga transaksi dicatat berurutan",
       "Ketik V untuk memilih mode Vivi, lalu +340 untuk menghitung Mandiri +455 dan Vivi +230. Bisa juga langsung ketik V +340.",
       "Rumus Vivi: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); Vivi = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
-      "Reset Vivi hanya menghapus catatan hitungan Vivi; rekening bank tidak berubah.",
+      "Reset V hanya menghapus catatan hitungan V; rekening bank tidak berubah.",
       "Ketik L untuk memilih mode Livin, lalu +200+500-800. Bisa juga langsung ketik L +200+500-800.",
-      "Setiap angka Livin disimpan berdampingan; footer menjumlahkan rentang tanggal yang dipilih.",
-      "Filter kalender Livin memakai tanggal awal dan akhir. Reset Livin hanya menghapus catatan Livin.",
-      "bc in -500  → pindahkan Rp500.000 dari BCA ke Invest",
-      "bc in +500  → pindahkan Rp500.000 dari Invest ke BCA",
-      "br in -500  → pindahkan Rp500.000 dari BRI ke Invest",
+      "Setiap angka L disimpan berdampingan; footer menjumlahkan rentang tanggal yang dipilih.",
+      "Filter kalender L memakai tanggal awal dan akhir. Reset L hanya menghapus catatan L.",
+      "bc in -500  → pindahkan Rp500.000 dari BCA ke IN",
+      "bc in +500  → pindahkan Rp500.000 dari IN ke BCA",
+      "br in -500  → pindahkan Rp500.000 dari BRI ke IN",
       "br bc -500  → pindahkan Rp500.000 dari BRI ke BCA",
       "bc br +500  → pindahkan Rp500.000 dari BRI ke BCA",
       "Format dua rekening: minus = rekening pertama mengirim; plus = rekening kedua mengirim.",
@@ -635,12 +641,12 @@
       account.openingBalance = Math.abs(signedAmount);
       if (account.type === "investment") account.periodOpeningBalance = accountBalance(account.id);
       await persist(); renderAll();
-      return "Saldo awal " + account.name + " diatur menjadi " + money(account.openingBalance) + ".";
+      return "Saldo awal " + displayAccountName(account) + " diatur menjadi " + money(account.openingBalance) + ".";
     }
     if (/^(saldo|cek saldo|daftar rekening)(\s|$)|^rekening\s*$/.test(normalized)) {
       const mentions = findAccountMentions(textWithoutAmount);
-      if (mentions.length) return mentions[0].account.name + ": " + money(accountBalance(mentions[0].account.id));
-      return "Saldo rekening:\n" + data.accounts.map(account => account.name + ": " + money(accountBalance(account.id))).join("\n") +
+      if (mentions.length) return displayAccountName(mentions[0].account) + ": " + money(accountBalance(mentions[0].account.id));
+      return "Saldo rekening:\n" + data.accounts.map(account => displayAccountName(account) + ": " + money(accountBalance(account.id))).join("\n") +
         "\nTOTAL: " + money(data.accounts.reduce((sum, account) => sum + accountBalance(account.id), 0));
     }
     if (/^(laporan|ringkasan|rekap)(\s|$)/.test(normalized)) {
@@ -724,7 +730,7 @@
         const mentions = findAccountMentions(value);
         if (!mentions.length) return "Rekening baru tidak ditemukan.";
         target.accountId = mentions[0].account.id;
-        result = "Transaksi dipindahkan ke rekening " + mentions[0].account.name + ".";
+        result = "Transaksi dipindahkan ke rekening " + displayAccountName(mentions[0].account) + ".";
       }
       target.updatedAt = new Date().toISOString();
       await persist(); renderAll();
@@ -863,7 +869,7 @@
     });
     await persist(); renderAll();
     const net = sequence.reduce((sum, item) => sum + item.amount, 0);
-    return createdTransactions.length + " transaksi dicatat ke " + account.name + ". Perubahan bersih: " +
+    return createdTransactions.length + " transaksi dicatat ke " + displayAccountName(account) + ". Perubahan bersih: " +
       (net >= 0 ? "+" : "−") + money(Math.abs(net)) + ". Sisa saldo: " + money(accountBalance(account.id)) + ".";
 
   }
@@ -927,19 +933,19 @@
     });
     $("#resetVivi").addEventListener("click", async () => {
       if (!(data.viviEntries || []).length) return;
-      if (!window.confirm("Reset semua catatan hitungan Vivi? Rekening bank dan transaksi lain tidak akan berubah.")) return;
+      if (!window.confirm("Reset semua catatan V? Rekening bank dan transaksi lain tidak berubah.")) return;
       data.viviEntries = [];
       await persist();
       renderAll();
-      toast("Catatan Vivi sudah direset. Rekening bank tidak berubah.");
+      toast("Catatan V sudah direset. Rekening bank tidak berubah.");
     });
     $("#resetLivin").addEventListener("click", async () => {
       if (!(data.livinEntries || []).length) return;
-      if (!window.confirm("Reset semua catatan Livin? Data rekening dan catatan Vivi tidak akan berubah.")) return;
+      if (!window.confirm("Reset semua catatan L? Data rekening dan catatan V tidak berubah.")) return;
       data.livinEntries = [];
       await persist();
       renderAll();
-      toast("Semua catatan Livin sudah direset.");
+      toast("Semua catatan L sudah direset.");
     });
     $("#livinDateFrom").addEventListener("change", async event => {
       data.ui.livinDateFrom = event.target.value || defaultLivinFromDate();
@@ -1025,7 +1031,7 @@
       bindEvents();
       renderAll();
       if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Pilih rekening untuk melihat laporan. Untuk input, buka tab Chat. Gunakan bc, br, in, V untuk Vivi, atau L untuk Livin.");
+        saveChatMessage("assistant", "Pilih BCA, BRI, atau IN untuk melihat laporan. Gunakan V untuk hitungan dan L untuk catatan.");
         await persist(); renderChat();
       }
       window.setInterval(() => processBookkeepingSchedule().catch(error => console.error(error)), 30000);
