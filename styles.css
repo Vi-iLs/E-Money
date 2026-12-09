@@ -471,3 +471,25 @@ html,body,body,.app-shell{background:#000000;color:#f2f2f2}
 .ledger-scroll,.invest-archive-list{scrollbar-color:#555 transparent}
 .ledger-table tbody tr:hover{background:#111}
 .livin-filter,.livin-total-footer{background:#080808}
+
+
+.date-range-filter{flex:none;display:flex;align-items:center;gap:10px;padding:7px 12px;background:#080808;border-bottom:1px solid #252525}
+.date-range-filter label{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.date-range-filter label span{font-size:8px;letter-spacing:.7px;font-weight:850;color:#aaa}
+.date-range-filter input{width:100%;min-width:0;height:30px;padding:3px 7px;border:1px solid #383838;border-radius:6px;background:#111;color:#f4f4f4;color-scheme:dark;font:inherit;font-size:10px}
+.date-range-filter input:focus{outline:none;border-color:#888;box-shadow:0 0 0 2px #ffffff12}
+.range-summary-footer{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 10px;background:#080808;border-top:1px solid #252525}
+.range-summary-footer>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.range-summary-footer span{font-size:7px;letter-spacing:.6px;font-weight:850;color:#999}
+.range-summary-footer strong{font-size:11px;font-variant-numeric:tabular-nums;color:#eee;white-space:nowrap}
+@media(max-width:760px){
+  .date-range-filter{gap:6px;padding:5px 8px}
+  .date-range-filter label{gap:4px}
+  .date-range-filter label span{font-size:6px}
+  .date-range-filter input{height:26px;padding:2px 5px;font-size:9px}
+  .range-summary-footer{gap:4px;padding:6px 7px}
+  .range-summary-footer span{font-size:6px}
+  .range-summary-footer strong{font-size:9px}
+  .left-sidebar{max-height:78px}
+  .invest-history{display:none}
+}
