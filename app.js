@@ -569,6 +569,9 @@
       "bc +220  → pemasukan Rp220.000 ke BCA",
       "br -240  → pengeluaran Rp240.000 dari BRI",
       "in +220  → pemasukan Rp220.000 ke IN",
+      "01/12 V +340  → catat hitungan V pada 1 Desember tahun berjalan.",
+      "01/12/2026 L +200-500  → catat dua nilai L pada tanggal lengkap tersebut.",
+      "Tanggal di depan perintah berlaku untuk seluruh nominal dalam pesan itu.",
       "bc +200-100-50  → tiga transaksi dicatat berurutan",
       "V +340 untuk menghitung Mandiri +455 dan V +230. Ketik V saja untuk memilih mode.",
       "Rumus V: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); V = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
@@ -614,8 +617,21 @@
     return candidates.find(tx => tx.id === target || String(tx.id).startsWith(target));
   }
   async function runChatCommand(rawInput) {
-    const raw = String(rawInput || "").trim();
+    let raw = String(rawInput || "").trim();
     if (!raw) return "Tulis perintah terlebih dahulu.";
+    let dateOverride = null;
+    const datePrefix = raw.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s+(.+)$/);
+    if (datePrefix) {
+      const day = Number(datePrefix[1]), month = Number(datePrefix[2]);
+      const year = datePrefix[3] ? Number(datePrefix[3]) : Number(today().slice(0, 4));
+      const check = new Date(Date.UTC(year, month - 1, day));
+      if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+        return "Tanggal tidak valid. Gunakan DD/MM atau DD/MM/YYYY, contoh 01/12 V +340.";
+      }
+      dateOverride = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+      raw = datePrefix[4].trim();
+    }
+    const dateNote = dateOverride ? " Tanggal: " + formatDate(dateOverride) + "." : "";
     const normalized = normalizeText(raw);
     const amountMatch = raw.match(/([+-]?\s*\d[\d.,]*)\s*$/);
     const signedAmount = amountMatch ? parseCommandAmount(amountMatch[1].replace(/\s/g, "")) : null;
@@ -783,7 +799,7 @@
         simulated.set(to.id, (simulated.has(to.id) ? simulated.get(to.id) : accountBalance(to.id)) + amount);
         planned.push({ from, to, amount });
       }
-      const baseTime = Date.now();
+      const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
       const created = planned.map((item, index) => {
         const timestamp = new Date(baseTime + index);
         const tx = {
@@ -801,7 +817,7 @@
       const directionList = [...new Set(planned.map(item => displayAccountName(item.from) + " → " + displayAccountName(item.to)))].join("; ");
       return created.length + " perpindahan dana dicatat: " + directionList +
         ". Total dipindahkan: " + money(total) + ". Saldo " + displayAccountName(first) + ": " + money(accountBalance(first.id)) +
-        "; saldo " + displayAccountName(second) + ": " + money(accountBalance(second.id)) + ".";
+        "; saldo " + displayAccountName(second) + ": " + money(accountBalance(second.id)) + "." + dateNote;
     }
 
     const sequence = parseSignedAmountSequence(raw);
@@ -810,7 +826,7 @@
     const explicitLivin = /^(?:livin|l)$/i.test(sequenceLabel);
     if (sequence.length && (explicitLivin || (!explicitVivi && isLivinSelected()))) {
       if (sequenceLabel && !explicitLivin) return "Saat mode Livin, masukkan angka bertanda saja, misalnya +200+500-800.";
-      const baseTime = Date.now();
+      const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
       const created = sequence.map((item,index) => {
         const timestamp = new Date(baseTime + index);
         const entry = {
@@ -824,12 +840,12 @@
       await persist(); renderAll();
       const total = created.reduce((sum,item) => sum + Number(item.amount || 0),0);
       return created.length + " catatan L disimpan: " + created.map(item => signedMoney(item.amount)).join(", ") +
-        ". Total rangkaian: " + signedMoney(total) + ".";
+        ". Total rangkaian: " + signedMoney(total) + "." + dateNote;
     }
     if (sequence.length && (explicitVivi || (!explicitLivin && isViviSelected()))) {
       if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
       if (sequence.some(item => item.amount < 0)) return "Input V harus menggunakan nominal positif, misalnya +340. Gunakan Reset V untuk mengosongkan catatan.";
-      const baseTime = Date.now();
+      const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
       const created = sequence.map((item, index) => {
         const calculated = calculateViviAmounts(item.amount);
         const timestamp = new Date(baseTime + index);
@@ -846,7 +862,7 @@
       await persist(); renderAll();
       return created.map(item => "Input " + signedMoney(item.inputAmount) +
         " → Mandiri " + signedMoney(item.mandiriAmount) + " · V " + signedMoney(item.viviAmount)).join("\n") +
-        "\n" + created.length + " hitungan disimpan di catatan V. Rekening bank tidak berubah.";
+        "\n" + created.length + " hitungan disimpan di catatan V. Rekening bank tidak berubah." + dateNote;
     }
     if (!sequence.length) return "Perintah belum dikenali. Gunakan contoh bc +200-100 atau ketik bantuan.";
     const mentions = findAccountMentions(stripSignedAmountSequence(raw, sequence));
@@ -855,7 +871,7 @@
     const descriptionText = stripSignedAmountSequence(raw, sequence);
     const descriptionMentions = findAccountMentions(descriptionText);
     const description = transactionDescription(descriptionText, descriptionMentions, "income");
-    const baseTime = Date.now();
+    const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
     const createdTransactions = sequence.map((item, index) => {
       const type = item.amount > 0 ? "income" : "expense";
       const amount = Math.abs(item.amount);
@@ -870,7 +886,7 @@
     await persist(); renderAll();
     const net = sequence.reduce((sum, item) => sum + item.amount, 0);
     return createdTransactions.length + " transaksi dicatat ke " + displayAccountName(account) + ". Perubahan bersih: " +
-      (net >= 0 ? "+" : "−") + money(Math.abs(net)) + ". Sisa saldo: " + money(accountBalance(account.id)) + ".";
+      (net >= 0 ? "+" : "−") + money(Math.abs(net)) + ". Sisa saldo: " + money(accountBalance(account.id)) + "." + dateNote;
 
   }
 
