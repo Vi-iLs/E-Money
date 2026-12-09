@@ -500,15 +500,30 @@ button:focus-visible,input:focus-visible{
 .ledger-table.livin-table td.amount-cell{padding-right:10px;text-align:right}
 .ledger-table.livin-table td.amount-cell b{font-size:10px}
 .ledger-table.vivi-table th:nth-child(1),
-.ledger-table.vivi-table td.ledger-date-cell{width:19%}
-.ledger-table.vivi-table th:nth-child(2){width:27%}
-.ledger-table.vivi-table th:nth-child(3){width:27%}
-.ledger-table.vivi-table th:nth-child(4){width:27%}
+.ledger-table.vivi-table td.ledger-date-cell{width:25%}
+.ledger-table.vivi-table th:nth-child(2){width:37.5%}
+.ledger-table.vivi-table th:nth-child(3){width:37.5%}
 .ledger-table.vivi-table td{padding:3px 4px}
 .ledger-table.vivi-table .flow-cell{align-items:center;text-align:center}
 .ledger-table.vivi-table .flow-cell b{white-space:nowrap}
-.ledger-table.vivi-table .ledger-date-summary span,
-.ledger-table.vivi-table .ledger-date-summary b{font-size:9px}
+.ledger-table.vivi-table .ledger-date-summary span{font-size:9px}
+.ledger-table.vivi-table .ledger-date-input{
+  display:block;
+  max-width:100%;
+  color:#9aa99f;
+  font-size:8px;
+  line-height:1.05;
+  font-weight:700;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.ledger-table.vivi-table .ledger-date-total{
+  color:#c4d0c8;
+  font-size:9px;
+  line-height:1.05;
+  font-weight:850;
+  font-variant-numeric:tabular-nums;
+}
 .empty-row{
   height:100px!important;
   padding:18px 10px!important;
@@ -553,6 +568,7 @@ button:focus-visible,input:focus-visible{
 .range-summary-footer>div:first-child strong{color:var(--green)}
 .range-summary-footer>div:nth-child(2) strong{color:var(--red)}
 .range-summary-footer>div:nth-child(3) strong{color:#eaf2ec}
+.range-summary-footer strong.reminder-value{color:var(--muted)!important}
 .ledger-note{
   flex:0 0 auto;
   margin:0;
@@ -925,13 +941,13 @@ button:focus-visible,input:focus-visible{
   .ledger-table.livin-table .ledger-date-summary span,
   .ledger-table.livin-table .ledger-date-summary b{font-size:9px}
   .ledger-table.vivi-table th:nth-child(1),
-  .ledger-table.vivi-table td.ledger-date-cell{width:18%}
+  .ledger-table.vivi-table td.ledger-date-cell{width:25%}
   .ledger-table.vivi-table th:nth-child(2),
-  .ledger-table.vivi-table th:nth-child(3),
-  .ledger-table.vivi-table th:nth-child(4){width:27.333%}
-  .ledger-table.vivi-table td{padding:2px 2px}
-  .ledger-table.vivi-table .ledger-date-summary span,
-  .ledger-table.vivi-table .ledger-date-summary b{font-size:8px}
+  .ledger-table.vivi-table th:nth-child(3){width:37.5%}
+  .ledger-table.vivi-table td{padding:2px 3px}
+  .ledger-table.vivi-table .ledger-date-summary span{font-size:8px}
+  .ledger-table.vivi-table .ledger-date-input{font-size:7px}
+  .ledger-table.vivi-table .ledger-date-total{font-size:8px}
   .ledger-table.vivi-table .flow-cell b{font-size:8px}
   .range-summary-footer{
     gap:5px;
