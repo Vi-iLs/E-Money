@@ -1,7 +1,7 @@
 {
   "name": "E-Money — Pencatat",
   "short_name": "E-Money",
-  "description": "Pencatatan IN, V, dan L dengan filter rentang tanggal.",
+  "description": "Pencatatan data IN, V, dan L dengan ringkasan berdasarkan rentang tanggal.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
