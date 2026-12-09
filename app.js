@@ -629,7 +629,8 @@
     const sequenceLabel = stripSignedAmountSequence(raw, sequence);
     const explicitVivi = /^(?:vivi|v)$/i.test(sequenceLabel);
     const explicitLivin = /^(?:livin|l)$/i.test(sequenceLabel);
-    if (sequence.length && (explicitLivin || (!explicitVivi && isLivinSelected()))) {
+    const explicitIN = /^(?:in|invest)$/i.test(sequenceLabel);
+    if (sequence.length && (explicitLivin || (!explicitVivi && !explicitIN && isLivinSelected()))) {
       if (sequenceLabel && !explicitLivin) return "Saat mode Livin, masukkan angka bertanda saja, misalnya +200+500-800.";
       const baseTime = commandTimestamp(dateOverride);
       const created = sequence.map((item,index) => {
@@ -647,7 +648,7 @@
       return created.length + " catatan L disimpan: " + created.map(item => signedMoney(item.amount)).join(", ") +
         ". Total rangkaian: " + signedMoney(total) + "." + dateNote;
     }
-    if (sequence.length && (explicitVivi || (!explicitLivin && isViviSelected()))) {
+    if (sequence.length && (explicitVivi || (!explicitLivin && !explicitIN && isViviSelected()))) {
       if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
       if (sequence.some(item => item.amount < 0)) return "Input V harus menggunakan nominal positif, misalnya +340. Gunakan Reset V untuk mengosongkan catatan.";
       const baseTime = commandTimestamp(dateOverride);
