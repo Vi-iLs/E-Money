@@ -411,7 +411,7 @@
         '<div class="history-values"><span>Masuk <b class="positive">' + signedMoney(incoming) + '</b></span>' +
         '<span>Keluar <b class="negative">' + signedMoney(-outgoing) + '</b></span>' +
         '<span>Sisa <b>' + signedMoney(report.closingBalance) + '</b></span></div></article>';
-    }).join("") : '<p class="history-empty">Ringkasan Invest akan muncul setelah penutupan periode pertama.</p>';
+    }).join("") : '<p class="history-empty">Ringkasan IN akan muncul setelah penutupan periode pertama.</p>';
   }
   function renderSummary() {
     const account = selectedAccount();
@@ -512,7 +512,7 @@
         '<td><div class="flow-cell income-cell"><b>' + signedMoney(item.mandiriAmount) + '</b><small>Total: ' + money(mandiriRunning) + '</small></div></td>' +
         '<td><div class="flow-cell income-cell"><b>' + signedMoney(item.viviAmount) + '</b><small>Total: ' + money(viviRunning) + '</small></div></td>' +
         '</tr>';
-    }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada hitungan Vivi. Ketik +340 di chat.</td></tr>';
+    }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada data V. Ketik +340 di Chat.</td></tr>';
   }
   function renderLedger() {
     if (isLivinSelected()) { $("#ledgerTable").classList.add("livin-table"); renderLivinLedger(); return; }
@@ -823,12 +823,12 @@
       });
       await persist(); renderAll();
       const total = created.reduce((sum,item) => sum + Number(item.amount || 0),0);
-      return created.length + " catatan Livin disimpan: " + created.map(item => signedMoney(item.amount)).join(", ") +
+      return created.length + " catatan L disimpan: " + created.map(item => signedMoney(item.amount)).join(", ") +
         ". Total rangkaian: " + signedMoney(total) + ".";
     }
     if (sequence.length && (explicitVivi || (!explicitLivin && isViviSelected()))) {
       if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
-      if (sequence.some(item => item.amount < 0)) return "Input Vivi harus menggunakan nominal positif, misalnya +340. Tombol Reset Vivi digunakan untuk mengosongkan catatan.";
+      if (sequence.some(item => item.amount < 0)) return "Input V harus menggunakan nominal positif, misalnya +340. Gunakan Reset V untuk mengosongkan catatan.";
       const baseTime = Date.now();
       const created = sequence.map((item, index) => {
         const calculated = calculateViviAmounts(item.amount);
@@ -845,8 +845,8 @@
       });
       await persist(); renderAll();
       return created.map(item => "Input " + signedMoney(item.inputAmount) +
-        " → Mandiri " + signedMoney(item.mandiriAmount) + " · Vivi " + signedMoney(item.viviAmount)).join("\n") +
-        "\n" + created.length + " hitungan disimpan di catatan Vivi. Rekening bank tidak berubah.";
+        " → Mandiri " + signedMoney(item.mandiriAmount) + " · V " + signedMoney(item.viviAmount)).join("\n") +
+        "\n" + created.length + " hitungan disimpan di catatan V. Rekening bank tidak berubah.";
     }
     if (!sequence.length) return "Perintah belum dikenali. Gunakan contoh bc +200-100 atau ketik bantuan.";
     const mentions = findAccountMentions(stripSignedAmountSequence(raw, sequence));
