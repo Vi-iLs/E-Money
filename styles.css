@@ -493,3 +493,12 @@ html,body,body,.app-shell{background:#000000;color:#f2f2f2}
   .left-sidebar{max-height:78px}
   .invest-history{display:none}
 }
+
+
+/* IN is a date-scoped register, not a running-balance ledger. */
+.amount-cell{text-align:right;white-space:nowrap}
+.amount-cell .flow-cell{align-items:flex-end}
+.amount-cell b{font-size:10px;font-variant-numeric:tabular-nums}
+.amount-cell small{font-size:6px;color:#999}
+.ledger-table th:last-child{text-align:right}
+@media(max-width:760px){.amount-cell b{font-size:8px}.amount-cell small{font-size:5px}}
