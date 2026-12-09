@@ -1212,3 +1212,87 @@ button:focus-visible,input:focus-visible{
   .vivi-table .flow-cell b{font-size:7px}
   .vivi-table .flow-cell small{font-size:6px}
 }
+
+/* Final ledger-only polish: plain bookkeeping rows, shared date cell. */
+.ledger-table{border-collapse:separate;border-spacing:0;table-layout:fixed}
+.ledger-table tbody tr{background:transparent}
+.ledger-table tbody tr:hover{background:rgba(255,255,255,.025)}
+.ledger-table tbody td{background:transparent;border-bottom:1px solid #29342d;vertical-align:middle}
+.ledger-table tbody tr:has(> .ledger-date-cell) td{border-top:1px solid #3a493e}
+.ledger-table tbody tr:has(> .ledger-date-cell):first-child td{border-top:0}
+.ledger-table tbody td.ledger-date-cell{
+  padding:5px 3px!important;border-right:1px solid #303c34;
+  background:#171f19;text-align:center!important;vertical-align:middle!important;
+}
+.ledger-date-cell span{
+  display:block;width:100%;color:#91a297;font-size:9px;font-weight:650;
+  line-height:1.25;text-align:center;white-space:normal;font-variant-numeric:tabular-nums;
+}
+.ledger-time-cell{
+  padding:6px 5px!important;color:#91a297!important;text-align:center!important;
+  vertical-align:middle!important;font-size:9px!important;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.ledger-table .entry-time{display:block;margin:0;color:#89998e!important;font-size:9px!important;line-height:1.2}
+.ledger-table .flow-cell{gap:3px;justify-content:center}
+.ledger-table .flow-cell strong{color:#dce7df;font-size:11px;line-height:1.25;font-weight:600}
+.ledger-table .flow-cell b{font-size:11px;line-height:1.25;font-weight:750;font-variant-numeric:tabular-nums}
+.ledger-table td.amount-cell{padding-right:12px!important;text-align:right!important;vertical-align:middle!important}
+.ledger-table td.amount-cell b{font-size:11px;font-weight:800}
+.ledger-table td.amount-cell small{display:block;margin-top:3px;color:#75847a;font-size:8px}
+.ledger-table .income-cell strong,.ledger-table .income-cell b{color:#52d69a}
+.ledger-table .expense-cell strong,.ledger-table .expense-cell b{color:#f17f77}
+
+/* L and V remain normal ledger columns, not tile/card layouts. */
+.ledger-table.livin-table th:nth-child(1){width:22%}
+.ledger-table.livin-table th:nth-child(2){width:21%}
+.ledger-table.livin-table th:nth-child(3){width:57%;text-align:right}
+.ledger-table.livin-table td.amount-cell{padding-right:13px!important}
+.ledger-table.livin-table .ledger-date-cell span{font-size:9px}
+.ledger-table.vivi-table th:nth-child(1){width:19%}
+.ledger-table.vivi-table th:nth-child(2){width:24%}
+.ledger-table.vivi-table th:nth-child(3){width:28.5%}
+.ledger-table.vivi-table th:nth-child(4){width:28.5%}
+.ledger-table.vivi-table td{padding-left:6px;padding-right:6px}
+.ledger-table.vivi-table .flow-cell b{white-space:nowrap}
+.ledger-table.vivi-table .flow-cell small{color:#819087;font-size:8px;line-height:1.2}
+
+/* Phone: narrow date column, vertically centered date, legible amounts. */
+@media(max-width:760px){
+  .ledger-table tbody td{height:47px}
+  .ledger-table tbody tr:has(> .ledger-date-cell) td{border-top-color:#3b493f}
+  .ledger-table tbody td.ledger-date-cell{
+    width:auto;min-width:0;padding:4px 2px!important;
+    vertical-align:middle!important;text-align:center!important;
+  }
+  .ledger-date-cell span{color:#9aaa9f;font-size:8px;font-weight:700;line-height:1.2;text-align:center;white-space:normal}
+  .ledger-time-cell{padding:4px 2px!important;font-size:8px!important;text-align:center!important}
+  .ledger-table .entry-time{font-size:8px!important}
+  .ledger-table .flow-cell{gap:2px}
+  .ledger-table .flow-cell strong{font-size:9px}
+  .ledger-table .flow-cell b{font-size:9px}
+  .ledger-table td.amount-cell{padding:5px 6px 5px 3px!important}
+  .ledger-table td.amount-cell b{font-size:9px}
+  .ledger-table td.amount-cell small{font-size:7px;margin-top:2px}
+  .ledger-table.livin-table th:nth-child(1){width:22%}
+  .ledger-table.livin-table th:nth-child(2){width:21%}
+  .ledger-table.livin-table th:nth-child(3){width:57%}
+  .ledger-table.livin-table .ledger-date-cell span{font-size:8px}
+  .ledger-table.vivi-table th{padding:0 2px;font-size:7px;letter-spacing:0}
+  .ledger-table.vivi-table th:nth-child(1){width:18%}
+  .ledger-table.vivi-table th:nth-child(2){width:24%}
+  .ledger-table.vivi-table th:nth-child(3){width:29%}
+  .ledger-table.vivi-table th:nth-child(4){width:29%}
+  .ledger-table.vivi-table td{padding:5px 2px}
+  .ledger-table.vivi-table .ledger-date-cell{padding:4px 1px!important}
+  .ledger-table.vivi-table .ledger-date-cell span{font-size:7px}
+  .ledger-table.vivi-table .flow-cell b{font-size:8px}
+  .ledger-table.vivi-table .flow-cell small{font-size:7px}
+}
+@media(max-width:380px){
+  .ledger-table tbody td{height:44px}
+  .ledger-date-cell span{font-size:7px}
+  .ledger-table .flow-cell strong,.ledger-table .flow-cell b,.ledger-table td.amount-cell b{font-size:8px}
+  .ledger-table.vivi-table .flow-cell b{font-size:7px}
+  .ledger-table.vivi-table .flow-cell small{font-size:6px}
+}
