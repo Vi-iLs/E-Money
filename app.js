@@ -8,7 +8,7 @@
     ],
     transactions: [], chatLog: [], viviEntries: [], livinEntries: [], ui: { selectedAccountId: "acc_invest" }
   };
-  let db, data;
+  let db, data, chatOpen = false, chatGeneration = 0;
   const $ = (selector, root = document) => root.querySelector(selector);
   const makeId = () => window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : "id_" + Date.now() + "_" + Math.random().toString(16).slice(2);
   const money = value => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value || 0));
@@ -33,15 +33,6 @@
 
   function normalizeText(value) {
     return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
-  }
-  function setMobileView(view) {
-    const showChat = view === "chat";
-    const root = document.documentElement;
-    root.classList.toggle("mobile-chat-view", showChat);
-    root.classList.toggle("mobile-report-view", !showChat);
-    document.querySelectorAll("[data-mobile-view]").forEach(button => {
-      button.setAttribute("aria-pressed", String(button.dataset.mobileView === (showChat ? "chat" : "report")));
-    });
   }
   function parseCommandAmount(token) {
     const raw = String(token || "").replace(/\s/g, "");
@@ -280,13 +271,42 @@
     }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
   }
     function renderChat() {
-    $("#chatMessages").innerHTML = (data.chatLog || []).map(item =>
+    const stored = data.chatLog || [];
+    const messages = stored.length ? stored : [{
+      role: "assistant",
+      text: "Pencatatan IN, V, dan L. Pilih rentang tanggal untuk membaca catatan. Contoh: 01/12 IN +220, 01/12 V +340, atau 01/12 L +200-500."
+    }];
+    $("#chatMessages").innerHTML = messages.map(item =>
       '<div class="chat-row ' + (item.role === "user" ? "user" : "assistant") + '"><div class="chat-bubble">' +
       escapeHtml(item.text).replace(/\n/g, "<br>") + '<small>' +
-      new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(item.at)) +
+      (item.at ? new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(item.at)) : "SIAP") +
       '</small></div></div>'
     ).join("");
     $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
+  }
+  function setChatOpen(open) {
+    chatOpen = Boolean(open);
+    const panel = $("#chatPanel"), launcher = $("#chatLauncher");
+    panel.hidden = !chatOpen;
+    panel.classList.toggle("is-open", chatOpen);
+    panel.setAttribute("aria-hidden", String(!chatOpen));
+    launcher.hidden = chatOpen;
+    launcher.setAttribute("aria-expanded", String(chatOpen));
+    if (chatOpen) {
+      renderChat();
+      syncVisibleViewport();
+    }
+  }
+  async function closeChat() {
+    if (!chatOpen) return;
+    chatGeneration++;
+    $("#chatInput").blur();
+    $("#chatInput").value = "";
+    data.chatLog = [];
+    setChatOpen(false);
+    renderChat();
+    await persist();
+    toast("Riwayat chatbot dihapus. Catatan IN, V, dan L tetap tersimpan.");
   }
   function saveChatMessage(role, text) {
     data.chatLog ||= [];
@@ -478,11 +498,24 @@
   async function submitChat(raw) {
     const message = String(raw || "").trim();
     if (!message) return;
+    const generation = chatGeneration;
     $("#chatInput").value = "";
-    saveChatMessage("user", message); renderChat(); await persist();
-    try { saveChatMessage("assistant", await runChatCommand(message)); }
-    catch (error) { console.error(error); saveChatMessage("assistant", "Perintah gagal diproses. Periksa format lalu coba kembali."); }
-    await persist(); renderAll(); $("#chatInput").focus();
+    saveChatMessage("user", message);
+    renderChat();
+    await persist();
+    try {
+      const response = await runChatCommand(message);
+      if (generation === chatGeneration && chatOpen) saveChatMessage("assistant", response);
+    } catch (error) {
+      console.error(error);
+      if (generation === chatGeneration && chatOpen) saveChatMessage("assistant", "Perintah gagal diproses. Periksa format lalu coba kembali.");
+    }
+    await persist();
+    renderAll();
+    if (generation === chatGeneration && chatOpen) {
+      $("#chatInput").focus({ preventScroll: true });
+      syncVisibleViewport();
+    }
   }
 
   function exportData() {
@@ -522,11 +555,6 @@
   }
   function bindEvents() {
     document.addEventListener("click", event => {
-      const viewButton = event.target.closest("[data-mobile-view]");
-      if (viewButton) {
-        setMobileView(viewButton.dataset.mobileView);
-        return;
-      }
       const account = event.target.closest("[data-account]");
       if (!account) return;
       data.ui.selectedAccountId = account.dataset.account;
@@ -559,16 +587,13 @@
       await persist(); renderAll();
     });
         $("#chatForm").addEventListener("submit", event => { event.preventDefault(); submitChat($("#chatInput").value); });
-    $("#clearChat").addEventListener("click", async () => {
-      data.chatLog = [];
-      saveChatMessage("assistant", "Riwayat input dibersihkan. Catatan IN, V, dan L tetap tersimpan.");
-      await persist(); renderChat();
+    $("#chatLauncher").addEventListener("click", () => setChatOpen(true));
+    $("#chatClose").addEventListener("click", closeChat);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && chatOpen) closeChat();
     });
     $("#exportBackup").addEventListener("click", () => { exportData(); toast("Backup JSON dibuat."); });
-    $("#chatInput").addEventListener("focus", () => {
-      setMobileView("chat");
-      syncVisibleViewport();
-    });
+    $("#chatInput").addEventListener("focus", syncVisibleViewport);
     $("#chatInput").addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("#chatForm").requestSubmit(); }
     });
@@ -577,15 +602,12 @@
     const viewport = window.visualViewport;
     const height = viewport ? viewport.height : window.innerHeight;
     const offsetTop = viewport ? viewport.offsetTop : 0;
-    document.documentElement.style.setProperty("--app-visible-height", Math.round(height) + "px");
-    document.documentElement.style.setProperty("--app-visible-top", Math.round(offsetTop) + "px");
-    const fullHeight = Math.max(window.innerHeight || 0, window.screen?.height || 0);
-    const chatInputFocused = document.activeElement === $("#chatInput");
-    const keyboardOpen = window.innerWidth <= 760 && chatInputFocused && fullHeight - height > 120;
-    document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
+    const layoutHeight = window.innerHeight || height;
+    const keyboardGap = Math.max(0, layoutHeight - (offsetTop + height));
+    document.documentElement.style.setProperty("--chat-vv-height", Math.round(height) + "px");
+    document.documentElement.style.setProperty("--chat-keyboard-gap", Math.round(keyboardGap) + "px");
   }
   async function init() {
-    setMobileView("report");
     syncVisibleViewport();
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", syncVisibleViewport);
@@ -609,11 +631,6 @@
       await persist();
       bindEvents();
       renderAll();
-      if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Pencatatan IN, V, dan L. Pilih rentang tanggal untuk membaca catatan. Contoh: 01/12 IN +220, 01/12 V +340, atau 01/12 L +200-500.");
-        await persist();
-        renderChat();
-      }
     } catch (error) {
       console.error(error);
       document.body.innerHTML = '<main class="fatal-error"><h1>E-Money tidak dapat membuka penyimpanan</h1><p>' + escapeHtml(error.message) + '</p><p>Buka aplikasi melalui HTTPS dan pastikan penyimpanan browser diizinkan.</p></main>';
