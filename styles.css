@@ -1296,3 +1296,101 @@ button:focus-visible,input:focus-visible{
   .ledger-table.vivi-table .flow-cell b{font-size:7px}
   .ledger-table.vivi-table .flow-cell small{font-size:6px}
 }
+
+
+/* v29: Force refresh control inside the green E logo. */
+.brand-mark.force-refresh{
+  padding:0;
+  border:1px solid rgba(105,231,166,.18);
+  cursor:pointer;
+  transition:background .15s,border-color .15s,transform .15s;
+}
+.brand-mark.force-refresh:hover{
+  background:#10966a;
+  border-color:#69e7a6;
+  transform:translateY(-1px);
+}
+.brand-mark.force-refresh:active{transform:translateY(0)}
+.brand-mark.force-refresh:disabled{opacity:.65;cursor:wait}
+
+/* Date values in the range filter are reduced by 50% and centered in the control. */
+.date-range-filter input{
+  font-size:6.5px!important;
+  line-height:normal;
+  padding-top:0;
+  padding-bottom:0;
+  text-align:center;
+}
+.date-range-filter input::-webkit-date-and-time-value{
+  min-height:1em;
+  margin:0 auto;
+  text-align:center;
+}
+.date-range-filter input::-webkit-datetime-edit{
+  padding:0;
+  line-height:normal;
+}
+
+/* Daily closing totals at the bottom of each date group. */
+.ledger-table tbody tr.daily-total-row td{
+  height:40px;
+  padding:6px 9px!important;
+  border-top:1px solid #425247;
+  border-bottom:1px solid #354238;
+  background:#1b251e;
+  vertical-align:middle!important;
+}
+.ledger-table tbody tr.daily-total-row .daily-total-label{
+  color:#aab9ae;
+  text-align:right;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.45px;
+  white-space:nowrap;
+}
+.ledger-table tbody tr.daily-total-row .daily-total-amount{
+  padding-right:12px!important;
+  text-align:right;
+  white-space:nowrap;
+}
+.ledger-table tbody tr.daily-total-row .daily-total-cell{
+  text-align:right;
+  white-space:nowrap;
+}
+.ledger-table tbody tr.daily-total-row .daily-total-cell small{
+  display:block;
+  margin:0 0 2px;
+  color:#91a297;
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.35px;
+}
+.ledger-table tbody tr.daily-total-row b{
+  color:#eaf2ec;
+  font-size:11px;
+  font-weight:850;
+  font-variant-numeric:tabular-nums;
+}
+.ledger-table tbody tr.daily-total-row b.positive{color:#52d69a!important}
+.ledger-table tbody tr.daily-total-row b.negative{color:#f17f77!important}
+
+/* The L report now has two columns because time entries are removed. */
+.ledger-table.livin-table th:nth-child(1){width:27%}
+.ledger-table.livin-table th:nth-child(2){width:73%;text-align:right}
+
+@media(max-width:760px){
+  .date-range-filter input{font-size:6px!important}
+  .ledger-table tbody tr.daily-total-row td{height:36px;padding:5px 5px!important}
+  .ledger-table tbody tr.daily-total-row .daily-total-label{font-size:8px;letter-spacing:.15px}
+  .ledger-table tbody tr.daily-total-row .daily-total-amount{padding-right:7px!important}
+  .ledger-table tbody tr.daily-total-row .daily-total-cell small{font-size:6px}
+  .ledger-table tbody tr.daily-total-row b{font-size:9px}
+  .ledger-table.livin-table th:nth-child(1){width:26%}
+  .ledger-table.livin-table th:nth-child(2){width:74%}
+}
+@media(max-width:380px){
+  .date-range-filter input{font-size:5.5px!important}
+  .ledger-table tbody tr.daily-total-row td{padding:4px 3px!important}
+  .ledger-table tbody tr.daily-total-row b{font-size:8px}
+  .ledger-table tbody tr.daily-total-row .daily-total-cell small{font-size:5.5px}
+}
