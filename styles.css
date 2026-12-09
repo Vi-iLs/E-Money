@@ -464,3 +464,10 @@ html,body,body,.app-shell{background:#000000;color:#f2f2f2}
 .livin-filter input{color-scheme:dark}
 .toast{background:#262626;color:#fff;border:1px solid #444}
 ::selection{background:#555;color:#fff}
+
+
+/* Remove the remaining tinted details for a strictly black monochrome finish. */
+.invest-history summary small,.history-chevron,.chat-hint b,.cell-dash{color:#b0b0b0}
+.ledger-scroll,.invest-archive-list{scrollbar-color:#555 transparent}
+.ledger-table tbody tr:hover{background:#111}
+.livin-filter,.livin-total-footer{background:#080808}
