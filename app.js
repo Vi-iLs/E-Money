@@ -252,15 +252,15 @@
     $("#ledgerCount").textContent=entries.length+" catatan dalam rentang · "+groups.length+" hari";
     $("#ledgerRows").innerHTML=entries.length?groups.map(group=>{
       const dailyTotal=group.items.reduce((sum,item)=>sum+Number(item.amount||0),0);
+      const totalClass=dailyTotal>0?"positive":dailyTotal<0?"negative":"";
       const rows=group.items.map((item,index)=>{
-        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+(group.items.length+1)+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><span>'+formatShortDate(group.date)+'</span><b class="'+totalClass+'">'+signedMoney(dailyTotal)+'</b></div></td>':"";
         const amount=Number(item.amount||0);
         const amountClass=amount>0?"income-cell":amount<0?"expense-cell":"";
         return '<tr>'+dateCell+
           '<td class="amount-cell '+amountClass+'"><b>'+signedMoney(amount)+'</b></td></tr>';
       }).join("");
-      const totalClass=dailyTotal>0?"positive":dailyTotal<0?"negative":"";
-      return rows+'<tr class="daily-total-row"><td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+totalClass+'">'+signedMoney(dailyTotal)+'</b></td></tr>';
+      return rows;
     }).join("") :
       '<tr><td colspan="2" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
   }
@@ -276,11 +276,10 @@
     $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang · "+groups.length+" hari";
     $("#ledgerRows").innerHTML=rows.length?groups.map(group=>{
       const totalInput=group.items.reduce((sum,row)=>sum+Number(row.item.inputAmount||0),0);
-      const totalMandiri=group.items.reduce((sum,row)=>sum+Number(row.item.mandiriAmount||0),0);
-      const totalVivi=group.items.reduce((sum,row)=>sum+Number(row.item.viviAmount||0),0);
-      const rowsHtml=group.items.map((row,index)=>{
+      const totalClass=totalInput>0?"positive":totalInput<0?"negative":"";
+      return group.items.map((row,index)=>{
         const item=row.item;
-        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+(group.items.length+1)+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><span>'+formatShortDate(group.date)+'</span><b class="'+totalClass+'">'+signedMoney(totalInput)+'</b></div></td>':"";
         const inputAmount=Number(item.inputAmount||0),mandiriAmount=Number(item.mandiriAmount||0),viviAmount=Number(item.viviAmount||0);
         const inputClass=inputAmount>0?"income-cell":inputAmount<0?"expense-cell":"";
         const mandiriClass=mandiriAmount>0?"income-cell":mandiriAmount<0?"expense-cell":"";
@@ -290,13 +289,6 @@
           '<td><div class="flow-cell '+mandiriClass+'"><b>'+signedMoney(mandiriAmount)+'</b></div></td>'+
           '<td><div class="flow-cell '+viviClass+'"><b>'+signedMoney(viviAmount)+'</b></div></td></tr>';
       }).join("");
-      const inputTotalClass=totalInput>0?"positive":totalInput<0?"negative":"";
-      const mandiriTotalClass=totalMandiri>0?"positive":totalMandiri<0?"negative":"";
-      const viviTotalClass=totalVivi>0?"positive":totalVivi<0?"negative":"";
-      return rowsHtml+'<tr class="daily-total-row">'+
-        '<td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+inputTotalClass+'">'+signedMoney(totalInput)+'</b></td>'+
-        '<td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+mandiriTotalClass+'">'+signedMoney(totalMandiri)+'</b></td>'+
-        '<td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+viviTotalClass+'">'+signedMoney(totalVivi)+'</b></td></tr>';
     }).join(""):'<tr><td colspan="4" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
   }
   function renderLedger(){
@@ -311,16 +303,15 @@
     $("#ledgerCount").textContent=entries.length+" catatan dalam rentang · "+groups.length+" hari";
     $("#ledgerRows").innerHTML=entries.length?groups.map(group=>{
       const dailyNet=group.items.reduce((sum,item)=>sum+(item.side==="income"?item.amount:-item.amount),0);
-      const rowsHtml=group.items.map((item,index)=>{
+      const totalClass=dailyNet>0?"positive":dailyNet<0?"negative":"";
+      return group.items.map((item,index)=>{
         const tx=item.tx,id=String(tx.id||"").slice(0,8);
         const incoming=item.side==="income",amountClass=incoming?"income-cell":"expense-cell";
-        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+(group.items.length+1)+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><span>'+formatShortDate(group.date)+'</span><b class="'+totalClass+'">'+signedMoney(dailyNet)+'</b></div></td>':"";
         return '<tr>'+dateCell+
           '<td><div class="flow-cell"><strong class="'+amountClass+'">'+escapeHtml(item.label)+'</strong></div></td>'+
           '<td class="amount-cell '+amountClass+'"><b>'+(incoming?"+":"−")+money(item.amount)+'</b><small>ID '+escapeHtml(id)+'</small></td></tr>';
       }).join("");
-      const totalClass=dailyNet>0?"positive":dailyNet<0?"negative":"";
-      return rowsHtml+'<tr class="daily-total-row"><td class="daily-total-label">TOTAL HARI</td><td class="daily-total-amount"><b class="'+totalClass+'">'+signedMoney(dailyNet)+'</b></td></tr>';
     }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
   }
     function renderChat() {
