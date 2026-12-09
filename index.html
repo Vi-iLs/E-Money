@@ -74,10 +74,15 @@
         </div>
       </aside>
 
+      <nav class="mobile-section-switch" aria-label="Pilih tampilan">
+        <button type="button" data-mobile-view="report" aria-pressed="true">Laporan</button>
+        <button type="button" data-mobile-view="chat" aria-pressed="false">Chat</button>
+      </nav>
+
       <section class="ledger-panel panel">
         <div class="ledger-top">
           <div>
-            <p class="eyebrow">NERACA TRANSAKSI</p>
+            <p class="eyebrow">LAPORAN KEUANGAN</p>
             <h1 id="selectedAccountName">BCA Pribadi</h1>
             <p id="periodLabel" class="period-label">Saldo berjalan</p>
           </div>
@@ -92,7 +97,7 @@
           <label><span>DARI</span><input id="livinDateFrom" type="date"></label>
           <label><span>SAMPAI</span><input id="livinDateTo" type="date"></label>
         </div>
-        <div class="ledger-count-row"><strong>Catatan transaksi</strong><span id="ledgerCount">0 catatan</span></div>
+        <div class="ledger-count-row"><strong>Rincian laporan</strong><span id="ledgerCount">0 catatan</span></div>
         <div class="ledger-scroll">
           <table id="ledgerTable" class="ledger-table">
             <thead id="ledgerHead">
@@ -115,8 +120,8 @@
         <div class="chat-header">
           <div class="assistant-avatar">E</div>
           <div class="chat-title">
-            <strong>Chat Keuangan</strong>
-            <span><i></i> Siap mencatat</span>
+            <strong>INPUT TRANSAKSI</strong>
+            <span><i></i> Masukkan perintah di sini</span>
           </div>
           <button class="clear-chat" id="clearChat" type="button">Bersihkan</button>
         </div>
@@ -126,7 +131,7 @@
             <input id="chatInput" type="text" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ketik: bc +200-100" aria-label="Ketik transaksi" required>
             <button type="submit" aria-label="Kirim pesan">➤</button>
           </form>
-          <p class="chat-hint"><b>bc</b> BCA · <b>br</b> BRI · <b>in</b> Invest · <b>Vivi</b> +340 · <b>Livin</b> +200-500</p>
+          <p class="chat-hint"><b>bc</b> BCA · <b>br</b> BRI · <b>in</b> Invest · <b>V</b> Vivi · <b>L</b> Livin</p>
         </div>
       </section>
     </main>
