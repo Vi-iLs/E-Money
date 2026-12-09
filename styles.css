@@ -1394,3 +1394,20 @@ button:focus-visible,input:focus-visible{
   .ledger-table tbody tr.daily-total-row b{font-size:8px}
   .ledger-table tbody tr.daily-total-row .daily-total-cell small{font-size:5.5px}
 }
+
+
+/* Force the date label to the geometric center of its merged day cell. */
+.ledger-table tbody td.ledger-date-cell{
+  position:relative;
+  vertical-align:middle!important;
+}
+.ledger-table tbody td.ledger-date-cell > span{
+  position:absolute;
+  top:50%;
+  left:2px;
+  right:2px;
+  width:auto;
+  margin:0;
+  transform:translateY(-50%);
+  text-align:center;
+}
