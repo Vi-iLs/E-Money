@@ -1313,196 +1313,188 @@ button:focus-visible,input:focus-visible{
 .brand-mark.force-refresh:active{transform:translateY(0)}
 .brand-mark.force-refresh:disabled{opacity:.65;cursor:wait}
 
-/* Date filter: keep native date text readable and prevent the two fields from spreading into each other. */
+/* v31: final authoritative mobile filter and ledger sizing.
+   These rules intentionally replace conflicting legacy overrides above. */
 .date-range-filter{
-  grid-template-columns:repeat(2,minmax(0,210px));
-  justify-content:center;
-  column-gap:clamp(14px,3vw,28px);
-}
-.date-range-filter label{width:100%;min-width:0}
-.date-range-filter input{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:12px;
   width:100%;
   max-width:100%;
-  min-width:0;
   box-sizing:border-box;
-  text-align:center;
-  font-size:13px!important;
+  padding:10px 12px;
+  justify-content:stretch;
+}
+.date-range-filter label{
+  display:flex;
+  flex:1 1 0;
+  flex-direction:column;
+  min-width:0;
+  width:100%;
+  gap:5px;
+  box-sizing:border-box;
+}
+.date-range-filter label span{
+  font-size:9px;
+  line-height:1.2;
+}
+.date-range-filter input{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  height:38px;
+  flex:1 1 0;
+  box-sizing:border-box;
+  padding:0 6px;
+  font-size:12px!important;
   line-height:normal;
+  text-align:center;
+  border-radius:8px;
 }
 .date-range-filter input::-webkit-date-and-time-value{
   min-height:1em;
   margin:0 auto;
   text-align:center;
 }
-@media(max-width:760px){
-  .date-range-filter{
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    width:min(100%,360px);
-    margin-inline:auto;
-    column-gap:12px;
-  }
-  .date-range-filter input{font-size:12px!important}
+.date-range-filter input::-webkit-datetime-edit{
+  padding:0;
 }
 @media(max-width:380px){
   .date-range-filter{
-    width:100%;
-    column-gap:8px;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:8px;
+    padding:9px 9px;
   }
-  .date-range-filter input{font-size:11px!important;padding-left:4px;padding-right:4px}
+  .date-range-filter input{
+    height:36px;
+    padding:0 3px;
+    font-size:11px!important;
+  }
 }
 
-/* Compact grouped ledger: fewer pixels per record, more visible entries. */
-.ledger-table tbody td{
-  height:42px;
-  padding:4px 7px!important;
+/* L ledger: the date column is deliberately narrow; nominal gets the space. */
+.ledger-table.livin-table{
+  table-layout:fixed;
+  width:100%;
 }
-.ledger-table .flow-cell{gap:1px}
-.ledger-table .flow-cell strong{line-height:1.15}
-.ledger-table td.amount-cell b{font-size:10px}
-.ledger-table td.amount-cell small{margin-top:1px;font-size:7px}
-.ledger-table tbody td.ledger-date-cell{padding:3px 2px!important}
+.ledger-table.livin-table th:nth-child(1),
+.ledger-table.livin-table td.ledger-date-cell{
+  width:18%!important;
+}
+.ledger-table.livin-table th:nth-child(2){
+  width:82%!important;
+  text-align:right;
+}
+.ledger-table.livin-table td.amount-cell{
+  padding-right:8px!important;
+  text-align:right!important;
+}
+.ledger-table.livin-table .ledger-date-summary span{
+  font-size:8px;
+}
+.ledger-table.livin-table .ledger-date-summary b{
+  font-size:8px;
+}
+
+/* Compact transaction rows: more entries visible without horizontal scrolling. */
+.ledger-table tbody td{
+  height:29px;
+  padding:2px 5px!important;
+  vertical-align:middle;
+}
+.ledger-table .flow-cell{
+  gap:0;
+}
+.ledger-table .flow-cell strong{
+  font-size:9px;
+  line-height:1.1;
+}
+.ledger-table .flow-cell b,
+.ledger-table td.amount-cell b{
+  font-size:9px;
+  line-height:1.1;
+}
+.ledger-table td.amount-cell small{
+  margin-top:1px;
+  font-size:6.5px;
+  line-height:1.05;
+}
+.ledger-table tbody td.ledger-date-cell{
+  padding:2px 2px!important;
+  vertical-align:middle!important;
+}
 .ledger-date-summary{
   display:flex;
-  min-height:100%;
+  min-height:0;
   flex-direction:column;
   align-items:center;
   justify-content:center;
   gap:2px;
-  padding:2px 0;
+  padding:0;
   text-align:center;
 }
 .ledger-date-summary span{
   display:block;
   width:100%;
-  color:#9aaa9f;
-  font-size:9px;
-  font-weight:700;
-  line-height:1.1;
-  text-align:center;
+  font-size:8px;
+  line-height:1.05;
   white-space:nowrap;
+  text-align:center;
 }
 .ledger-date-summary b{
   display:block;
   max-width:100%;
-  font-size:9px;
-  font-weight:850;
-  line-height:1.1;
-  font-variant-numeric:tabular-nums;
+  font-size:8px;
+  line-height:1.05;
   white-space:nowrap;
+  font-variant-numeric:tabular-nums;
 }
 .ledger-date-summary b.positive{color:#52d69a!important}
 .ledger-date-summary b.negative{color:#f17f77!important}
-@media(max-width:760px){
-  .ledger-table tbody td{height:35px;padding:3px 4px!important}
-  .ledger-table .flow-cell{gap:0}
-  .ledger-table .flow-cell strong{font-size:9px;line-height:1.12}
-  .ledger-table .flow-cell b{font-size:9px;line-height:1.1}
-  .ledger-table td.amount-cell{padding:3px 5px 3px 2px!important}
-  .ledger-table td.amount-cell b{font-size:9px}
-  .ledger-table td.amount-cell small{font-size:6.5px;margin-top:1px}
-  .ledger-date-summary{gap:2px}
-  .ledger-date-summary span{font-size:8px}
-  .ledger-date-summary b{font-size:8px}
-  .ledger-table.vivi-table td{padding:3px 2px!important}
-}
-@media(max-width:380px){
-  .ledger-table tbody td{height:32px;padding:2px 3px!important}
-  .ledger-table .flow-cell strong,.ledger-table .flow-cell b,.ledger-table td.amount-cell b{font-size:8px}
-  .ledger-table td.amount-cell small{font-size:6px}
-  .ledger-date-summary span,.ledger-date-summary b{font-size:7px}
-}
-/* Daily closing totals at the bottom of each date group. */
-.ledger-table tbody tr.daily-total-row td{
-  height:40px;
-  padding:6px 9px!important;
-  border-top:1px solid #425247;
-  border-bottom:1px solid #354238;
-  background:#1b251e;
-  vertical-align:middle!important;
-}
-.ledger-table tbody tr.daily-total-row .daily-total-label{
-  color:#aab9ae;
-  text-align:right;
-  font-size:9px;
-  font-weight:850;
-  letter-spacing:.45px;
-  white-space:nowrap;
-}
-.ledger-table tbody tr.daily-total-row .daily-total-amount{
-  padding-right:12px!important;
-  text-align:right;
-  white-space:nowrap;
-}
-.ledger-table tbody tr.daily-total-row .daily-total-cell{
-  text-align:right;
-  white-space:nowrap;
-}
-.ledger-table tbody tr.daily-total-row .daily-total-cell small{
-  display:block;
-  margin:0 0 2px;
-  color:#91a297;
-  font-size:8px;
-  font-weight:800;
-  letter-spacing:.35px;
-}
-.ledger-table tbody tr.daily-total-row b{
-  color:#eaf2ec;
-  font-size:11px;
-  font-weight:850;
-  font-variant-numeric:tabular-nums;
-}
-.ledger-table tbody tr.daily-total-row b.positive{color:#52d69a!important}
-.ledger-table tbody tr.daily-total-row b.negative{color:#f17f77!important}
-
-/* The L report now has two columns because time entries are removed. */
-.ledger-table.livin-table th:nth-child(1){width:27%}
-.ledger-table.livin-table th:nth-child(2){width:73%;text-align:right}
 
 @media(max-width:760px){
-  .date-range-filter input{font-size:6px!important}
-  .ledger-table tbody tr.daily-total-row td{height:36px;padding:5px 5px!important}
-  .ledger-table tbody tr.daily-total-row .daily-total-label{font-size:8px;letter-spacing:.15px}
-  .ledger-table tbody tr.daily-total-row .daily-total-amount{padding-right:7px!important}
-  .ledger-table tbody tr.daily-total-row .daily-total-cell small{font-size:6px}
-  .ledger-table tbody tr.daily-total-row b{font-size:9px}
-  .ledger-table.livin-table th:nth-child(1){width:26%}
-  .ledger-table.livin-table th:nth-child(2){width:74%}
+  .ledger-table tbody td{
+    height:28px;
+    padding:2px 4px!important;
+  }
+  .ledger-table .flow-cell strong,
+  .ledger-table .flow-cell b,
+  .ledger-table td.amount-cell b{
+    font-size:9px;
+  }
+  .ledger-table td.amount-cell{
+    padding:2px 5px 2px 2px!important;
+  }
+  .ledger-table td.amount-cell small{
+    font-size:6px;
+  }
+  .ledger-table.livin-table th:nth-child(1),
+  .ledger-table.livin-table td.ledger-date-cell{
+    width:18%!important;
+  }
+  .ledger-table.livin-table th:nth-child(2){width:82%!important}
+  .ledger-table.livin-table .ledger-date-summary span,
+  .ledger-table.livin-table .ledger-date-summary b{
+    font-size:7.5px;
+  }
+  .ledger-table.vivi-table th:nth-child(1){width:17%!important}
+  .ledger-table.vivi-table th:nth-child(2){width:27.7%!important}
+  .ledger-table.vivi-table th:nth-child(3){width:27.7%!important}
+  .ledger-table.vivi-table th:nth-child(4){width:27.6%!important}
+  .ledger-table.vivi-table tbody td{height:28px}
 }
 @media(max-width:380px){
-  .date-range-filter input{font-size:5.5px!important}
-  .ledger-table tbody tr.daily-total-row td{padding:4px 3px!important}
-  .ledger-table tbody tr.daily-total-row b{font-size:8px}
-  .ledger-table tbody tr.daily-total-row .daily-total-cell small{font-size:5.5px}
-}
-
-
-/* Force the date label to the geometric center of its merged day cell. */
-.ledger-table tbody td.ledger-date-cell{
-  position:relative;
-  vertical-align:middle!important;
-}
-.ledger-table tbody td.ledger-date-cell > span{
-  position:absolute;
-  top:50%;
-  left:2px;
-  right:2px;
-  width:auto;
-  margin:0;
-  transform:translateY(-50%);
-  text-align:center;
-}
-
-/* v30: Daily totals now live inside the date cell; no extra total rows are rendered. */
-.ledger-table tbody tr.daily-total-row{display:none!important}
-.ledger-table tbody td.ledger-date-cell > span{
-  position:static;
-  top:auto;
-  left:auto;
-  right:auto;
-  transform:none;
-  width:100%;
-}
-.ledger-table tbody td.ledger-date-cell{
-  position:static;
-  vertical-align:middle!important;
+  .ledger-table tbody td{
+    height:26px;
+    padding:1px 3px!important;
+  }
+  .ledger-table .flow-cell strong,
+  .ledger-table .flow-cell b,
+  .ledger-table td.amount-cell b{
+    font-size:8px;
+  }
+  .ledger-table td.amount-cell small{font-size:5.8px}
+  .ledger-date-summary span,
+  .ledger-date-summary b{font-size:7px}
 }
