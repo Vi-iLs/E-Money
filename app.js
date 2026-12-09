@@ -353,6 +353,7 @@
     $("#chatInput").blur();
     $("#chatInput").value = "";
     data.chatLog = [];
+    data.chatFlow = null;
     setChatOpen(false);
     renderChat();
     await persist();
@@ -377,7 +378,9 @@
       "Filter DARI dan SAMPAI berlaku untuk IN, V, dan L.",
       "Koreksi IN: koreksi transaksi terakhir nominal 250 atau keterangan Belanja.",
       "Ubah tanggal IN: koreksi transaksi [ID] tanggal 2026-12-01.",
-      "Hapus IN: hapus transaksi terakhir.",
+      "Hapus catatan terbaru dari IN, V, atau L: hapus. Bot memilih yang paling baru dibuat.",
+      "Edit catatan: ketik edit, lalu ikuti pertanyaan tanggal, pilihan catatan, dan perubahan tanggal atau nominal.",
+      "Batalkan proses edit: batal.",
       "Nominal 220 berarti Rp220.000. Format 220.000 juga berarti Rp220.000.",
       "Koreksi catatan: E 04/12 +1850/+1850000. Nominal pada perintah E dibaca persis sebagai rupiah. Berlaku untuk IN, V, dan L."
     ].join("\n");
@@ -399,9 +402,205 @@
     if (target === "terakhir" || target === "last") return candidates[0];
     return candidates.find(tx => tx.id === target || String(tx.id).startsWith(target));
   }
+  function collectUniversalEntries(){
+    const entries=[];
+    (data.transactions||[]).forEach(item=>{
+      if(item&&["income","expense"].includes(item.type))entries.push({kind:"IN",item});
+    });
+    (data.viviEntries||[]).forEach(item=>{
+      if(item&&item.id)entries.push({kind:"V",item});
+    });
+    (data.livinEntries||[]).forEach(item=>{
+      if(item&&item.id)entries.push({kind:"L",item});
+    });
+    const timeOf=entry=>{
+      const created=Date.parse(entry.item.createdAt||"");
+      if(Number.isFinite(created))return created;
+      const date=recordDate(entry.item);
+      const fallback=Date.parse(date+"T00:00:00+07:00");
+      return Number.isFinite(fallback)?fallback:0;
+    };
+    return entries.sort((a,b)=>timeOf(b)-timeOf(a)||
+      recordDate(b.item).localeCompare(recordDate(a.item))||
+      String(b.item.id).localeCompare(String(a.item.id)));
+  }
+  function findUniversalEntry(kind,id){
+    const list=kind==="IN"?(data.transactions||[]):kind==="V"?(data.viviEntries||[]):(data.livinEntries||[]);
+    return list.find(item=>String(item.id)===String(id))||null;
+  }
+  function describeUniversalEntry(entry){
+    const item=entry.item,date=formatDate(recordDate(item));
+    if(entry.kind==="IN"){
+      const label=item.description|| (item.type==="income"?"Pemasukan":"Pengeluaran");
+      return "IN · "+label+" · "+signedMoney(signedStoredAmount(item))+" · "+date;
+    }
+    if(entry.kind==="V"){
+      return "V · Input "+formatViviInput(item.inputAmount)+" · "+date;
+    }
+    return "L · "+signedMoney(item.amount)+" · "+date;
+  }
+  async function deleteUniversalEntry(raw){
+    const command=normalizeText(raw);
+    const explicit=command.match(/^(?:hapus|delete|batalkan)\s+(?:transaksi|entry|catatan)\s+(.+)$/);
+    let target=null;
+    if(explicit&& !/^(?:terakhir|last)$/.test(explicit[1].trim())){
+      const key=explicit[1].trim();
+      const matches=collectUniversalEntries().filter(entry=>
+        String(entry.item.id)===key||String(entry.item.id).startsWith(key)
+      );
+      if(matches.length>1)return "ID tersebut cocok dengan lebih dari satu catatan. Gunakan ID yang lebih lengkap.";
+      target=matches[0]||null;
+      if(!target)return "Catatan dengan ID tersebut tidak ditemukan.";
+    }else{
+      target=collectUniversalEntries()[0]||null;
+      if(!target)return "Belum ada catatan IN, V, atau L yang bisa dihapus.";
+    }
+    const description=describeUniversalEntry(target);
+    if(target.kind==="IN")data.transactions=data.transactions.filter(item=>item.id!==target.item.id);
+    else if(target.kind==="V")data.viviEntries=data.viviEntries.filter(item=>item.id!==target.item.id);
+    else data.livinEntries=data.livinEntries.filter(item=>item.id!==target.item.id);
+    data.chatFlow=null;
+    await persist();
+    renderAll();
+    return "Satu catatan terakhir berhasil dihapus:\n"+description;
+  }
+  function parseUniversalEditDate(value){
+    const raw=String(value||"").trim();
+    let year,month,day;
+    let match=raw.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
+    if(match){
+      day=Number(match[1]);month=Number(match[2]);year=match[3]?Number(match[3]):Number(today().slice(0,4));
+    }else{
+      match=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(!match)return null;
+      year=Number(match[1]);month=Number(match[2]);day=Number(match[3]);
+    }
+    const check=new Date(Date.UTC(year,month-1,day));
+    if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day)return null;
+    return year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+  }
+  async function beginUniversalEdit(){
+    data.chatFlow={mode:"edit",step:"date"};
+    await persist();
+    return "Baik, catatan mana yang ingin diedit?\nTanggal berapa? Gunakan DD/MM atau DD/MM/YYYY.\nContoh: 04/12/2026.\nKetik batal untuk membatalkan.";
+  }
+  async function continueUniversalEdit(raw){
+    const flow=data.chatFlow;
+    if(!flow||flow.mode!=="edit")return null;
+    const answer=String(raw||"").trim();
+    const normalized=normalizeText(answer);
+    if(/^(batal|cancel|cukup)$/.test(normalized)){
+      data.chatFlow=null;
+      await persist();
+      return "Proses edit dibatalkan. Tidak ada catatan yang diubah.";
+    }
+    if(flow.step==="date"){
+      const date=parseUniversalEditDate(answer);
+      if(!date)return "Format tanggal belum valid. Masukkan DD/MM atau DD/MM/YYYY, contoh 04/12/2026.";
+      const candidates=collectUniversalEntries().filter(entry=>recordDate(entry.item)===date);
+      if(!candidates.length){
+        return "Tidak ditemukan catatan IN, V, atau L pada "+formatDate(date)+". Masukkan tanggal lain atau ketik batal.";
+      }
+      flow.date=date;
+      flow.candidates=candidates.map(entry=>({kind:entry.kind,id:String(entry.item.id)}));
+      if(candidates.length>1){
+        flow.step="entry";
+        await persist();
+        return "Saya menemukan "+candidates.length+" catatan pada "+formatDate(date)+":\n"+
+          candidates.map((entry,index)=>(index+1)+". "+describeUniversalEntry(entry)).join("\n")+
+          "\nPilih nomor catatan yang ingin diedit.";
+      }
+      flow.target=flow.candidates[0];
+      flow.step="field";
+      await persist();
+      return "Saya menemukan satu catatan:\n"+describeUniversalEntry(candidates[0])+
+        "\nMau mengubah tanggal atau nominal? Ketik tanggal atau nominal.";
+    }
+    if(flow.step==="entry"){
+      const choice=Number(answer);
+      if(!Number.isInteger(choice)||choice<1||choice>flow.candidates.length){
+        return "Pilihan belum cocok. Ketik nomor 1 sampai "+flow.candidates.length+".";
+      }
+      flow.target=flow.candidates[choice-1];
+      flow.step="field";
+      const target=findUniversalEntry(flow.target.kind,flow.target.id);
+      if(!target){data.chatFlow=null;await persist();return "Catatan tersebut sudah tidak ditemukan. Mulai lagi dengan mengetik edit.";}
+      await persist();
+      return "Catatan dipilih:\n"+describeUniversalEntry({kind:flow.target.kind,item:target})+
+        "\nMau mengubah tanggal atau nominal? Ketik tanggal atau nominal.";
+    }
+    if(flow.step==="field"){
+      if(/^(tanggal|date|ubah tanggal)$/.test(normalized)){
+        flow.field="date";
+        flow.step="value";
+        await persist();
+        return "Tanggal baru ingin diubah menjadi tanggal berapa? Gunakan DD/MM atau DD/MM/YYYY.";
+      }
+      if(/^(nominal|jumlah|angka|uang|ubah nominal)$/.test(normalized)){
+        flow.field="amount";
+        flow.step="value";
+        await persist();
+        const target=flow.target&&findUniversalEntry(flow.target.kind,flow.target.id);
+        return target&&flow.target.kind==="V"
+          ?"Masukkan input V yang baru, misalnya 340. Nilai ini hanya input hitungan, bukan Rupiah aktual."
+          :"Masukkan nominal baru. Gunakan tanda + untuk masuk dan - untuk keluar. Contoh: +250 atau -50.";
+      }
+      return "Pilih salah satu: ketik tanggal untuk memindahkan tanggal catatan, atau nominal untuk mengganti nilainya.";
+    }
+    if(flow.step==="value"){
+      const target=flow.target&&findUniversalEntry(flow.target.kind,flow.target.id);
+      if(!target){data.chatFlow=null;await persist();return "Catatan yang akan diedit sudah tidak ditemukan. Tidak ada perubahan dilakukan.";}
+      const kind=flow.target.kind;
+      const oldDescription=describeUniversalEntry({kind,item:target});
+      if(flow.field==="date"){
+        const date=parseUniversalEditDate(answer);
+        if(!date)return "Tanggal baru belum valid. Masukkan DD/MM atau DD/MM/YYYY, contoh 05/12/2026.";
+        target.date=date;
+        target.updatedAt=new Date().toISOString();
+        data.chatFlow=null;
+        await persist();
+        renderAll();
+        return "Tanggal catatan berhasil diubah.\nSebelumnya: "+oldDescription+"\nSekarang: "+describeUniversalEntry({kind,item:target});
+      }
+      const amount=parseCommandAmount(answer);
+      if(amount===null||amount===0)return "Nominal belum valid. Masukkan angka bertanda, contoh +250 atau -50.";
+      if(kind==="V"){
+        if(amount<=0)return "Input V harus positif. Masukkan angka seperti 340. Tidak ada perubahan dilakukan.";
+        const calculated=calculateViviAmounts(amount);
+        target.inputAmount=amount;
+        target.mandiriAmount=calculated.mandiriAmount;
+        target.viviAmount=calculated.viviAmount;
+        target.multiplied=calculated.multiplied;
+      }else if(kind==="L"){
+        target.amount=amount;
+      }else{
+        target.type=amount<0?"expense":"income";
+        target.amount=Math.abs(amount);
+      }
+      target.updatedAt=new Date().toISOString();
+      data.chatFlow=null;
+      await persist();
+      renderAll();
+      return "Nominal berhasil diubah.\nSebelumnya: "+oldDescription+"\nSekarang: "+describeUniversalEntry({kind,item:target});
+    }
+    data.chatFlow=null;
+    await persist();
+    return "Proses edit direset. Ketik edit untuk memulai lagi.";
+  }
+
   async function runChatCommand(rawInput) {
     let raw = String(rawInput || "").trim();
     if (!raw) return "Tulis perintah terlebih dahulu.";
+    const normalizedCommand=normalizeText(raw);
+    if (/^(batal|cancel|cukup)$/.test(normalizedCommand) && data.chatFlow?.mode==="edit") {
+      return await continueUniversalEdit(raw);
+    }
+    if (/^(?:hapus|delete|batalkan)(?:\s+(?:(?:entry|catatan|transaksi)\s+)?(?:terakhir|last))?$/.test(normalizedCommand) ||
+        /^(?:hapus|delete|batalkan)\s+(?:entry|catatan|transaksi)\s+.+$/.test(normalizedCommand)) {
+      return await deleteUniversalEntry(raw);
+    }
+    if (/^(edit|ubah|koreksi)$/.test(normalizedCommand)) return await beginUniversalEdit();
+    if (data.chatFlow?.mode==="edit") return await continueUniversalEdit(raw);
   function parseExactRupiahToken(token) {
     const raw = String(token || "").trim();
     const match = raw.match(/^([+-]?)(\d+(?:[.,]\d{3})*)$/);
@@ -527,14 +726,6 @@
       target.updatedAt = new Date().toISOString();
       await persist(); renderAll();
       return "Transaksi " + target.id.slice(0, 8) + " dikoreksi. " + result;
-    }
-    if (/^(hapus|batalkan|delete)\s+transaksi\s+/.test(normalized)) {
-      const targetText = normalized.replace(/^(hapus|batalkan|delete)\s+transaksi\s+/, "").trim();
-      const target = findTransaction(targetText);
-      if (!target) return "Transaksi tidak ditemukan.";
-      data.transactions = data.transactions.filter(tx => tx.id !== target.id);
-      await persist(); renderAll();
-      return "Transaksi " + target.id.slice(0, 8) + " (" + target.description + ") dihapus.";
     }
     const sequence = parseSignedAmountSequence(raw);
     const sequenceLabel = stripSignedAmountSequence(raw, sequence);
