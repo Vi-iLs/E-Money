@@ -29,10 +29,6 @@
         <nav class="account-list" id="accountTabs" aria-label="Pilih bagian pencatatan"></nav>
         <div class="side-footer"><small>Catatan tersimpan lokal di perangkat ini.</small></div>
       </aside>
-      <nav class="mobile-section-switch" aria-label="Pilih tampilan">
-        <button type="button" data-mobile-view="report" aria-pressed="true">Data</button>
-        <button type="button" data-mobile-view="chat" aria-pressed="false">Input</button>
-      </nav>
       <section class="ledger-panel panel">
         <div class="ledger-top">
           <div><p class="eyebrow">DATA TERSIMPAN</p><h1 id="selectedAccountName">IN</h1><p id="periodLabel" class="period-label">Pilih rentang tanggal untuk melihat catatan</p></div>
@@ -60,20 +56,27 @@
         </div>
         <p class="ledger-note">Nominal dan ringkasan hanya berdasarkan rentang tanggal yang dipilih.</p>
       </section>
-      <section class="chat-panel panel">
-        <div class="chat-header"><div class="assistant-avatar">E</div><div class="chat-title"><strong>INPUT CATATAN</strong><span><i></i> IN · V · L</span></div><button class="clear-chat" id="clearChat" type="button">Bersihkan</button></div>
-        <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-        <div class="chat-compose-area">
-          <form class="chat-compose" id="chatForm">
-            <input id="chatInput" type="text" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="IN +200 · V +340 · L +200-500" aria-label="Masukkan catatan" required>
-            <button type="submit" aria-label="Simpan catatan">➤</button>
-          </form>
-          <p class="chat-hint"><b>IN</b> investasi · <b>V</b> hitungan · <b>L</b> angka · <b>01/12</b> tanggal lampau</p>
-        </div>
-      </section>
     </main>
   </div>
 
+  <button class="chat-launcher" id="chatLauncher" type="button" aria-label="Buka virtual assistant" aria-controls="chatPanel" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1-4a7.5 7.5 0 1 1 16-3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 10h8M8 14h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <section class="chat-panel panel" id="chatPanel" role="dialog" aria-label="Virtual Assistant E-Money" aria-hidden="true" hidden>
+    <div class="chat-header">
+      <div class="assistant-avatar">E</div>
+      <div class="chat-title"><strong>VIRTUAL ASSISTANT</strong><span><i></i> IN · V · L</span></div>
+      <button class="chat-close" id="chatClose" type="button" aria-label="Tutup virtual assistant" title="Tutup dan hapus riwayat">×</button>
+    </div>
+    <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+    <div class="chat-compose-area">
+      <form class="chat-compose" id="chatForm">
+        <input id="chatInput" type="text" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="IN +200 · V +340 · L +200-500" aria-label="Masukkan catatan" required>
+        <button type="submit" aria-label="Simpan catatan">➤</button>
+      </form>
+      <p class="chat-hint"><b>IN</b> investasi · <b>V</b> hitungan · <b>L</b> angka · <b>01/12</b> tanggal lampau</p>
+    </div>
+  </section>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="app.js"></script>
   <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
