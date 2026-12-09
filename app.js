@@ -203,7 +203,7 @@
     const expense = data.transactions.filter(tx => tx.date === dateKey && tx.type === "expense").reduce((sum, tx) => sum + tx.amount, 0);
     data.bookkeeping.snapshots.push({
       id: makeId(), date: dateKey, scheduledFor: cutoffISO, createdAt: new Date().toISOString(),
-      kind, title: kind === "migration" ? "Saldo Invest sebelum reset awal" : "Penutupan periode Invest",
+      kind, title: kind === "migration" ? "Saldo IN sebelum reset awal" : "Penutupan periode IN",
       totalBalance, accountBalances, incomeOnDate: income, expenseOnDate: expense, investmentReports
     });
   }
@@ -358,7 +358,7 @@
   function renderScheduleStatus() {
     const next = nextBookkeepingSlot();
     const label = next ? new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(next) : "—";
-    $("#scheduleStatus").textContent = "Tutup buku Senin & Kamis pukul 23.30 WIB · berikutnya " + label + ". Aplikasi perlu terbuka; jika terlewat, diproses saat dibuka kembali.";
+    $("#scheduleStatus").textContent = "Tutup buku IN Senin & Kamis pukul 23.30 WIB · berikutnya " + label + ". Aplikasi perlu terbuka; jika terlewat, diproses saat dibuka kembali.";
   }
   function renderAccountTabs() {
     const accounts = data.accounts.map(account =>
@@ -503,7 +503,7 @@
       viviRunning += Number(item.viviAmount || 0);
       return { item, mandiriRunning, viviRunning };
     }).reverse();
-    $("#ledgerHead").innerHTML = '<tr><th scope="col">NOMINAL INPUT</th><th scope="col">MANDIRI</th><th scope="col">VIVI</th></tr>';
+    $("#ledgerHead").innerHTML = '<tr><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
     $("#ledgerCount").textContent = entries.length + " catatan hitungan";
     $("#ledgerRows").innerHTML = rows.length ? rows.map(({item,mandiriRunning,viviRunning}) => {
       const stamp = formatShortDate(item.date) + " · " + formatTime(item.createdAt);
@@ -570,10 +570,10 @@
       "br -240  → pengeluaran Rp240.000 dari BRI",
       "in +220  → pemasukan Rp220.000 ke IN",
       "bc +200-100-50  → tiga transaksi dicatat berurutan",
-      "Ketik V untuk memilih mode Vivi, lalu +340 untuk menghitung Mandiri +455 dan Vivi +230. Bisa juga langsung ketik V +340.",
-      "Rumus Vivi: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); Vivi = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
+      "V +340 untuk menghitung Mandiri +455 dan V +230. Ketik V saja untuk memilih mode.",
+      "Rumus V: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); V = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
       "Reset V hanya menghapus catatan hitungan V; rekening bank tidak berubah.",
-      "Ketik L untuk memilih mode Livin, lalu +200+500-800. Bisa juga langsung ketik L +200+500-800.",
+      "L +200+500-800 untuk menyimpan catatan. Ketik L saja untuk memilih mode.",
       "Setiap angka L disimpan berdampingan; footer menjumlahkan rentang tanggal yang dipilih.",
       "Filter kalender L memakai tanggal awal dan akhir. Reset L hanya menghapus catatan L.",
       "bc in -500  → pindahkan Rp500.000 dari BCA ke IN",
@@ -626,12 +626,12 @@
     if (/^(l|livin)$/.test(normalized)) {
       data.ui.selectedAccountId = "special:livin";
       await persist(); renderAll();
-      return "Mode Livin dipilih. Ketik +200-500 untuk mencatat angka.";
+      return "Mode L dipilih. Ketik +200-500 untuk mencatat angka.";
     }
     if (/^(v|vivi)$/.test(normalized)) {
       data.ui.selectedAccountId = "special:vivi";
       await persist(); renderAll();
-      return "Mode Vivi dipilih. Ketik +340 untuk menghitung.";
+      return "Mode V dipilih. Ketik +340 untuk menghitung.";
     }
     if (/^(saldo awal|koreksi saldo awal)\s+/.test(normalized)) {
       if (signedAmount === null || signedAmount < 0) return "Format saldo awal: saldo awal BCA 2500 (berarti Rp2.500.000).";
@@ -750,15 +750,15 @@
       if (mentions.length < 2 || mentions[0].account.id === mentions[1].account.id) return "Sebutkan dua rekening berbeda. Contoh: transfer BCA ke BRI 300";
       const from = mentions[0].account, to = mentions[1].account, amount = Math.abs(signedAmount);
       const available = accountBalance(from.id);
-      if (available < amount) return "Saldo " + from.name + " tidak cukup untuk transfer " + money(amount) + ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
+      if (available < amount) return "Saldo " + displayAccountName(from) + " tidak cukup untuk transfer " + money(amount) + ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
       const timestamp = new Date();
       data.transactions.push({
-        id: makeId(), type: "transfer", description: "Transfer " + from.name + " ke " + to.name,
+        id: makeId(), type: "transfer", description: "Transfer " + displayAccountName(from) + " ke " + displayAccountName(to),
         amount, date: jakartaDateKey(timestamp), fromAccountId: from.id, toAccountId: to.id,
         createdAt: timestamp.toISOString(), note: "Transfer internal; tidak dihitung sebagai pemasukan atau pengeluaran baru."
       });
       await persist(); renderAll();
-      return "Transfer " + money(amount) + " dari " + from.name + " ke " + to.name + " dicatat. Saldo " + from.name + ": " + money(accountBalance(from.id)) + "; saldo " + to.name + ": " + money(accountBalance(to.id)) + ".";
+      return "Transfer " + money(amount) + " dari " + displayAccountName(from) + " ke " + displayAccountName(to) + " dicatat. Saldo " + displayAccountName(from) + ": " + money(accountBalance(from.id)) + "; saldo " + displayAccountName(to) + ": " + money(accountBalance(to.id)) + ".";
     }
 
     const pairSequence = parseSignedAmountSequence(raw);
@@ -776,7 +776,7 @@
         const amount = Math.abs(item.amount);
         const available = simulated.has(from.id) ? simulated.get(from.id) : accountBalance(from.id);
         if (available < amount) {
-          return "Saldo " + from.name + " tidak cukup untuk memindahkan " + money(amount) +
+          return "Saldo " + displayAccountName(from) + " tidak cukup untuk memindahkan " + money(amount) +
             ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
         }
         simulated.set(from.id, available - amount);
@@ -788,7 +788,7 @@
         const timestamp = new Date(baseTime + index);
         const tx = {
           id: makeId(), type: "transfer",
-          description: "Pindah dana " + item.from.name + " → " + item.to.name,
+          description: "Pindah dana " + displayAccountName(item.from) + " → " + displayAccountName(item.to),
           amount: item.amount, date: jakartaDateKey(timestamp),
           fromAccountId: item.from.id, toAccountId: item.to.id,
           createdAt: timestamp.toISOString(), note: "Transfer internal; bukan pemasukan atau pengeluaran baru."
@@ -798,10 +798,10 @@
       });
       await persist(); renderAll();
       const total = planned.reduce((sum, item) => sum + item.amount, 0);
-      const directionList = [...new Set(planned.map(item => item.from.name + " → " + item.to.name))].join("; ");
+      const directionList = [...new Set(planned.map(item => displayAccountName(item.from) + " → " + displayAccountName(item.to)))].join("; ");
       return created.length + " perpindahan dana dicatat: " + directionList +
-        ". Total dipindahkan: " + money(total) + ". Saldo " + first.name + ": " + money(accountBalance(first.id)) +
-        "; saldo " + second.name + ": " + money(accountBalance(second.id)) + ".";
+        ". Total dipindahkan: " + money(total) + ". Saldo " + displayAccountName(first) + ": " + money(accountBalance(first.id)) +
+        "; saldo " + displayAccountName(second) + ": " + money(accountBalance(second.id)) + ".";
     }
 
     const sequence = parseSignedAmountSequence(raw);
