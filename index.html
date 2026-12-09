@@ -27,14 +27,7 @@
       <aside class="left-sidebar panel">
         <div class="side-heading"><p class="eyebrow">PENCATATAN</p><h2>Pilih bagian</h2></div>
         <nav class="account-list" id="accountTabs" aria-label="Pilih bagian pencatatan"></nav>
-        <details class="invest-history" id="investHistoryDetails">
-          <summary><span><small>ARSIP</small><strong>Ringkasan IN</strong></span><span class="history-chevron">⌄</span></summary>
-          <div class="invest-archive-list" id="investArchiveSummary"><p class="history-empty">Arsip IN akan muncul setelah penutupan periode.</p></div>
-        </details>
-        <div class="side-footer">
-          <div class="schedule-title">PENUTUPAN IN</div><strong>Senin & Kamis · 23.30 WIB</strong>
-          <p id="scheduleStatus">Jadwal penutupan IN.</p><small>Data tersimpan lokal di perangkat ini.</small>
-        </div>
+        <div class="side-footer"><small>Catatan tersimpan lokal di perangkat ini.</small></div>
       </aside>
       <nav class="mobile-section-switch" aria-label="Pilih tampilan">
         <button type="button" data-mobile-view="report" aria-pressed="true">Data</button>
@@ -44,7 +37,7 @@
         <div class="ledger-top">
           <div><p class="eyebrow">DATA TERSIMPAN</p><h1 id="selectedAccountName">IN</h1><p id="periodLabel" class="period-label">Pilih rentang tanggal untuk melihat catatan</p></div>
           <div class="selected-balance">
-            <span id="selectedBalanceLabel">Hasil bersih rentang</span><strong id="selectedAccountBalance">Rp0</strong>
+            <span id="selectedBalanceLabel">Selisih rentang</span><strong id="selectedAccountBalance">Rp0</strong>
             <button id="resetVivi" class="vivi-reset" type="button" hidden>Reset V</button>
             <button id="resetLivin" class="vivi-reset livin-reset" type="button" hidden>Reset L</button>
           </div>
@@ -56,7 +49,7 @@
         <div class="ledger-count-row"><strong>Catatan dalam rentang</strong><span id="ledgerCount">0 catatan</span></div>
         <div class="ledger-scroll">
           <table id="ledgerTable" class="ledger-table">
-            <thead id="ledgerHead"><tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SALDO BERJALAN</th></tr></thead>
+            <thead id="ledgerHead"><tr><th scope="col">TANGGAL / JAM</th><th scope="col">JENIS / KETERANGAN</th><th scope="col">NOMINAL</th></tr></thead>
             <tbody id="ledgerRows"><tr><td colspan="3" class="empty-row">Memuat catatan...</td></tr></tbody>
           </table>
         </div>
@@ -65,7 +58,7 @@
           <div><span id="rangeSummaryLabel2">KELUAR</span><strong id="rangeSummaryValue2">−Rp0</strong></div>
           <div><span id="rangeSummaryLabel3">BERSIH</span><strong id="rangeSummaryValue3">Rp0</strong></div>
         </div>
-        <p class="ledger-note">Gunakan Input untuk menambah atau mengoreksi catatan.</p>
+        <p class="ledger-note">Nominal dan ringkasan hanya berdasarkan rentang tanggal yang dipilih.</p>
       </section>
       <section class="chat-panel panel">
         <div class="chat-header"><div class="assistant-avatar">E</div><div class="chat-title"><strong>INPUT CATATAN</strong><span><i></i> IN · V · L</span></div><button class="clear-chat" id="clearChat" type="button">Bersihkan</button></div>
