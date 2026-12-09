@@ -37,6 +37,15 @@
   function normalizeText(value) {
     return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
   }
+  function setMobileView(view) {
+    const showChat = view === "chat";
+    const root = document.documentElement;
+    root.classList.toggle("mobile-chat-view", showChat);
+    root.classList.toggle("mobile-report-view", !showChat);
+    document.querySelectorAll("[data-mobile-view]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.mobileView === (showChat ? "chat" : "report")));
+    });
+  }
   function parseCommandAmount(token) {
     const raw = String(token || "").replace(/\s/g, "");
     if (!raw) return null;
@@ -555,11 +564,11 @@
       "br -240  → pengeluaran Rp240.000 dari BRI",
       "in +220  → pemasukan Rp220.000 ke Invest",
       "bc +200-100-50  → tiga transaksi dicatat berurutan",
-      "Pilih Vivi lalu ketik +340 untuk menghitung Mandiri +455 dan Vivi +230.",
-      "Rumus: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); Vivi = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
+      "Ketik V untuk memilih mode Vivi, lalu +340 untuk menghitung Mandiri +455 dan Vivi +230. Bisa juga langsung ketik V +340.",
+      "Rumus Vivi: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); Vivi = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
       "Reset Vivi hanya menghapus catatan hitungan Vivi; rekening bank tidak berubah.",
-      "Pilih Livin lalu ketik +200+500-800; setiap angka disimpan berdampingan dan footer menjumlahkan rentang tanggal yang dipilih.",
-      "Ketik livin +200+500-800 untuk mencatat ke Livin tanpa mengganti pilihan rekening.",
+      "Ketik L untuk memilih mode Livin, lalu +200+500-800. Bisa juga langsung ketik L +200+500-800.",
+      "Setiap angka Livin disimpan berdampingan; footer menjumlahkan rentang tanggal yang dipilih.",
       "Filter kalender Livin memakai tanggal awal dan akhir. Reset Livin hanya menghapus catatan Livin.",
       "bc in -500  → pindahkan Rp500.000 dari BCA ke Invest",
       "bc in +500  → pindahkan Rp500.000 dari Invest ke BCA",
@@ -608,6 +617,16 @@
     const lowerWithoutAmount = normalizeText(textWithoutAmount);
 
     if (/^(bantuan|help|command|perintah|halo|hai)$/.test(normalized)) return buildHelpText();
+    if (/^(l|livin)$/.test(normalized)) {
+      data.ui.selectedAccountId = "special:livin";
+      await persist(); renderAll();
+      return "Mode Livin dipilih. Ketik +200-500 untuk mencatat angka.";
+    }
+    if (/^(v|vivi)$/.test(normalized)) {
+      data.ui.selectedAccountId = "special:vivi";
+      await persist(); renderAll();
+      return "Mode Vivi dipilih. Ketik +340 untuk menghitung.";
+    }
     if (/^(saldo awal|koreksi saldo awal)\s+/.test(normalized)) {
       if (signedAmount === null || signedAmount < 0) return "Format saldo awal: saldo awal BCA 2500 (berarti Rp2.500.000).";
       const mentions = findAccountMentions(textWithoutAmount);
@@ -781,9 +800,9 @@
 
     const sequence = parseSignedAmountSequence(raw);
     const sequenceLabel = stripSignedAmountSequence(raw, sequence);
-    const explicitVivi = /^vivi$/i.test(sequenceLabel);
-    const explicitLivin = /^livin$/i.test(sequenceLabel);
-    if (sequence.length && (isLivinSelected() || explicitLivin)) {
+    const explicitVivi = /^(?:vivi|v)$/i.test(sequenceLabel);
+    const explicitLivin = /^(?:livin|l)$/i.test(sequenceLabel);
+    if (sequence.length && (explicitLivin || (!explicitVivi && isLivinSelected()))) {
       if (sequenceLabel && !explicitLivin) return "Saat mode Livin, masukkan angka bertanda saja, misalnya +200+500-800.";
       const baseTime = Date.now();
       const created = sequence.map((item,index) => {
@@ -801,7 +820,7 @@
       return created.length + " catatan Livin disimpan: " + created.map(item => signedMoney(item.amount)).join(", ") +
         ". Total rangkaian: " + signedMoney(total) + ".";
     }
-    if (sequence.length && (isViviSelected() || explicitVivi)) {
+    if (sequence.length && (explicitVivi || (!explicitLivin && isViviSelected()))) {
       if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
       if (sequence.some(item => item.amount < 0)) return "Input Vivi harus menggunakan nominal positif, misalnya +340. Tombol Reset Vivi digunakan untuk mengosongkan catatan.";
       const baseTime = Date.now();
@@ -896,6 +915,11 @@
   }
   function bindEvents() {
     document.addEventListener("click", event => {
+      const viewButton = event.target.closest("[data-mobile-view]");
+      if (viewButton) {
+        setMobileView(viewButton.dataset.mobileView);
+        return;
+      }
       const account = event.target.closest("[data-account]");
       if (!account) return;
       data.ui.selectedAccountId = account.dataset.account;
@@ -934,17 +958,25 @@
       await persist(); renderChat();
     });
     $("#exportBackup").addEventListener("click", () => { exportData(); toast("Backup JSON dibuat."); });
+    $("#chatInput").addEventListener("focus", () => {
+      setMobileView("chat");
+      syncVisibleViewport();
+    });
     $("#chatInput").addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("#chatForm").requestSubmit(); }
     });
   }
   function syncVisibleViewport() {
-    const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const viewport = window.visualViewport;
+    const height = viewport ? viewport.height : window.innerHeight;
+    const offsetTop = viewport ? viewport.offsetTop : 0;
     document.documentElement.style.setProperty("--app-visible-height", Math.round(height) + "px");
+    document.documentElement.style.setProperty("--app-visible-top", Math.round(offsetTop) + "px");
     const keyboardOpen = window.innerWidth <= 760 && window.innerHeight - height > 120;
     document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
   }
   async function init() {
+    setMobileView("report");
     syncVisibleViewport();
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", syncVisibleViewport);
@@ -991,7 +1023,7 @@
       bindEvents();
       renderAll();
       if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Pilih rekening di kiri. Gunakan bc, br, in, Vivi, atau Livin. Di Livin, ketik +200+500-800 dan pilih rentang tanggal.");
+        saveChatMessage("assistant", "Pilih rekening untuk melihat laporan. Untuk input, buka tab Chat. Gunakan bc, br, in, V untuk Vivi, atau L untuk Livin.");
         await persist(); renderChat();
       }
       window.setInterval(() => processBookkeepingSchedule().catch(error => console.error(error)), 30000);
