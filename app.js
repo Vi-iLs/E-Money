@@ -139,7 +139,9 @@
     delete invest.openingBalance; delete invest.periodStartAt; delete invest.periodOpeningBalance; delete invest.periodNumber;
     data.accounts = [invest];
     data.transactions = (data.transactions || []).filter(tx =>
-      tx.accountId === "acc_invest" && (tx.type === "income" || tx.type === "expense")
+      tx.accountId === "acc_invest" &&
+      (tx.type === "income" || tx.type === "expense") &&
+      !/\bbca\b|\bbri\b/i.test(tx.description || "")
     ).map(tx => {
       delete tx.fromAccountId; delete tx.toAccountId; delete tx.delta;
       delete tx.category; delete tx.receivableId; delete tx.paymentId;
