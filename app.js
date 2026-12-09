@@ -256,7 +256,7 @@
       const amountClass=amount>=0?"income-cell":"expense-cell";
       return '<tr>'+dateCell+
         '<td class="ledger-time-cell">'+formatTime(item.createdAt)+'</td>'+
-        '<td class="amount-cell '+amountClass+'"><b>'+(amount>=0?"+":"−")+money(Math.abs(amount))+'</b></td></tr>';
+        '<td class="amount-cell '+amountClass+'"><b>'+signedMoney(amount)+'</b></td></tr>';
     }).join("")).join("") :
       '<tr><td colspan="3" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
   }
