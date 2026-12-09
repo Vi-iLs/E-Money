@@ -70,3 +70,6 @@ Pada migrasi dari versi sebelumnya, data piutang, transaksi pinjaman/pembayaran 
 
 ## Menjalankan
 Host file melalui HTTPS static hosting seperti GitHub Pages atau Cloudflare Pages. Untuk pengujian lokal gunakan local server, bukan `file://`.
+
+## Tampilan
+- Antarmuka menggunakan tema hitam polos dengan teks putih dan aksen abu-abu.
