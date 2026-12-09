@@ -767,14 +767,14 @@
       const from = mentions[0].account, to = mentions[1].account, amount = Math.abs(signedAmount);
       const available = accountBalance(from.id);
       if (available < amount) return "Saldo " + displayAccountName(from) + " tidak cukup untuk transfer " + money(amount) + ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
-      const timestamp = new Date();
+      const timestamp = dateOverride ? new Date(dateOverride + "T12:00:00+07:00") : new Date();
       data.transactions.push({
         id: makeId(), type: "transfer", description: "Transfer " + displayAccountName(from) + " ke " + displayAccountName(to),
         amount, date: jakartaDateKey(timestamp), fromAccountId: from.id, toAccountId: to.id,
         createdAt: timestamp.toISOString(), note: "Transfer internal; tidak dihitung sebagai pemasukan atau pengeluaran baru."
       });
       await persist(); renderAll();
-      return "Transfer " + money(amount) + " dari " + displayAccountName(from) + " ke " + displayAccountName(to) + " dicatat. Saldo " + displayAccountName(from) + ": " + money(accountBalance(from.id)) + "; saldo " + displayAccountName(to) + ": " + money(accountBalance(to.id)) + ".";
+      return "Transfer " + money(amount) + " dari " + displayAccountName(from) + " ke " + displayAccountName(to) + " dicatat. Saldo " + displayAccountName(from) + ": " + money(accountBalance(from.id)) + "; saldo " + displayAccountName(to) + ": " + money(accountBalance(to.id)) + "." + dateNote;
     }
 
     const pairSequence = parseSignedAmountSequence(raw);
