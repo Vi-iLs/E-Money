@@ -484,3 +484,67 @@ html,body,.app-shell{background:var(--bg);color:var(--ink)}
 .amount-cell small{font-size:6px;color:#999}
 .ledger-table th:last-child{text-align:right}
 @media(max-width:760px){.amount-cell b{font-size:8px}.amount-cell small{font-size:5px}}
+
+
+/* Virtual assistant popup only; the v23 report layout remains the base. */
+.app-shell{top:0;height:100vh;height:100svh}
+.main-layout{grid-template-columns:minmax(185px,220px) minmax(0,1fr)}
+.chat-panel{
+  display:none;position:fixed;z-index:50;
+  right:max(14px,env(safe-area-inset-right));
+  bottom:calc(var(--chat-keyboard-gap,0px) + max(14px,env(safe-area-inset-bottom)));
+  top:auto;width:min(380px,calc(100vw - 28px));
+  height:min(460px,calc(var(--chat-vv-height,100svh) - 24px));
+  max-height:calc(var(--chat-vv-height,100svh) - 24px);
+  min-height:0;flex:none;border:1px solid #3b4a40;border-radius:14px;
+  box-shadow:0 14px 44px rgba(0,0,0,.48);overflow:hidden;
+}
+.chat-panel.is-open{display:flex}
+.chat-panel[hidden]{display:none!important}
+.chat-panel .chat-messages{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+}
+.chat-close{
+  height:30px;width:30px;flex:none;border:1px solid #3b4a40;border-radius:50%;
+  background:#202a23;color:#cbd8ce;font-size:21px;line-height:1;
+  display:grid;place-items:center;
+}
+.chat-close:hover{background:#2a3930;color:#fff;border-color:#4b6d59}
+.chat-launcher{
+  position:fixed;z-index:60;right:max(16px,env(safe-area-inset-right));
+  bottom:calc(var(--chat-keyboard-gap,0px) + max(16px,env(safe-area-inset-bottom)));
+  height:56px;width:56px;border:1px solid #39b982;border-radius:50%;
+  display:grid;place-items:center;background:#087a55;color:#fff;
+  box-shadow:0 8px 24px rgba(0,0,0,.38),0 0 0 4px rgba(35,196,131,.12);
+}
+.chat-launcher:hover{background:#0b9667}
+.chat-launcher svg{width:25px;height:25px}
+.chat-launcher[hidden]{display:none!important}
+@media(max-width:760px){
+  .main-layout{min-height:0;overflow:hidden}
+  .ledger-panel{flex:1 1 auto;min-height:0}
+  .chat-panel{
+    right:12px;width:min(370px,calc(100vw - 24px));
+    height:min(420px,calc(var(--chat-vv-height,100svh) - 18px));
+    max-height:calc(var(--chat-vv-height,100svh) - 18px);
+    min-height:0;
+    bottom:calc(var(--chat-keyboard-gap,0px) + max(10px,env(safe-area-inset-bottom)));
+    border-radius:13px;
+  }
+  .chat-launcher{
+    right:14px;bottom:calc(var(--chat-keyboard-gap,0px) + max(14px,env(safe-area-inset-bottom)));
+    height:52px;width:52px;
+  }
+  .chat-panel .chat-header{height:42px;min-height:42px;padding:0 9px}
+  .chat-panel .chat-messages{padding:8px 7px}
+  .chat-panel .chat-compose-area{padding:6px 7px max(7px,env(safe-area-inset-bottom))}
+  .chat-panel .chat-compose{height:38px}
+  .chat-panel .chat-compose input{font-size:16px;min-width:0}
+  .chat-panel .chat-compose button{height:32px;width:32px}
+  .chat-panel .chat-hint{font-size:6px}
+}
+@media(max-height:430px) and (max-width:760px){
+  .chat-panel .chat-header{height:34px;min-height:34px}
+  .chat-panel .chat-hint{display:none}
+}
