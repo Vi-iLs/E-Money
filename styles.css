@@ -339,3 +339,60 @@ html.keyboard-open .app-header{display:none}
   html.keyboard-open .chat-compose{height:38px}
   html.keyboard-open .chat-hint{display:none}
 }
+
+
+/* Compact sizing pass: reduce visual density without changing the layout. */
+@media(min-width:761px){
+  .app-header{height:43px;padding:0 11px}
+  .brand{gap:7px}
+  .brand-mark{width:26px;height:26px;font-size:15px}
+  .brand strong{font-size:12px}
+  .main-layout{gap:6px;padding:6px}
+  .left-sidebar{padding:10px 9px 8px;gap:10px}
+  .account-tab{padding:7px 8px;font-size:10px;border-radius:7px}
+  .overall-summary{padding-top:9px}
+  .section-heading{margin-bottom:7px}
+  .summary-card{padding:6px;gap:4px}
+  .ledger-top{padding:11px 12px 9px}
+  .ledger-top h1{font-size:15px}
+  .ledger-count-row{padding:7px 12px}
+  .ledger-table td{height:52px;padding:6px 7px}
+  .chat-header{height:48px;min-height:48px;padding:0 10px}
+  .chat-messages{padding:9px 8px;gap:6px}
+  .chat-compose-area{padding:6px 7px}
+  .chat-compose{height:36px}
+}
+@media(max-width:760px){
+  .app-header{height:35px;min-height:35px;padding:0 7px}
+  .brand-mark{width:23px;height:23px;font-size:13px}
+  .brand strong{font-size:11px}
+  .main-layout{gap:4px;padding:4px}
+  .left-sidebar{max-height:128px;padding:5px 6px;gap:4px}
+  .account-list{gap:4px}
+  .account-tab{padding:5px 8px;font-size:8px;border-radius:6px}
+  .mobile-section-switch{gap:3px;padding:2px;border-radius:7px}
+  .mobile-section-switch button{min-height:27px;font-size:8px}
+  .ledger-top{padding:6px 8px 5px}
+  .ledger-top h1{font-size:12px}
+  .period-label{font-size:6px}
+  .selected-balance span{font-size:6px}
+  .selected-balance strong{font-size:9px}
+  .ledger-count-row{padding:4px 8px}
+  .ledger-count-row strong{font-size:7px}
+  .ledger-count-row span{font-size:6px}
+  .ledger-table th{height:21px;font-size:5.5px}
+  .ledger-table td{height:38px;padding:3px}
+  .flow-cell strong,.flow-cell b,.balance-cell strong{font-size:6.5px}
+  .chat-header{height:32px;min-height:32px;padding:0 7px}
+  .assistant-avatar{height:21px;width:21px;font-size:10px}
+  .chat-title strong{font-size:8px}
+  .chat-title span{font-size:5.5px}
+  .chat-bubble{padding:5px 7px 4px;font-size:8px;line-height:1.25}
+  .chat-compose-area{padding:4px 5px 5px}
+  .chat-compose{height:31px}
+  .chat-compose input{font-size:16px}
+  .chat-compose button{height:27px;width:27px}
+  .chat-hint{font-size:5.5px}
+  .livin-entry-grid{gap:3px}
+  .livin-entry{padding:5px}
+}
