@@ -248,35 +248,56 @@
     const groups=groupEntriesByDate(entries,recordDate);
     $("#ledgerTable").classList.add("livin-table");
     $("#ledgerTable").classList.remove("vivi-table");
-    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">JAM</th><th scope="col">NOMINAL</th></tr>';
+    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">NOMINAL</th></tr>';
     $("#ledgerCount").textContent=entries.length+" catatan dalam rentang · "+groups.length+" hari";
-    $("#ledgerRows").innerHTML=entries.length?groups.map(group=>group.items.map((item,index)=>{
-      const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
-      const amount=Number(item.amount||0);
-      const amountClass=amount>=0?"income-cell":"expense-cell";
-      return '<tr>'+dateCell+
-        '<td class="ledger-time-cell">'+formatTime(item.createdAt)+'</td>'+
-        '<td class="amount-cell '+amountClass+'"><b>'+signedMoney(amount)+'</b></td></tr>';
-    }).join("")).join("") :
-      '<tr><td colspan="3" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
+    $("#ledgerRows").innerHTML=entries.length?groups.map(group=>{
+      const dailyTotal=group.items.reduce((sum,item)=>sum+Number(item.amount||0),0);
+      const rows=group.items.map((item,index)=>{
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+(group.items.length+1)+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+        const amount=Number(item.amount||0);
+        const amountClass=amount>0?"income-cell":amount<0?"expense-cell":"";
+        return '<tr>'+dateCell+
+          '<td class="amount-cell '+amountClass+'"><b>'+signedMoney(amount)+'</b></td></tr>';
+      }).join("");
+      const totalClass=dailyTotal>0?"positive":dailyTotal<0?"negative":"";
+      return rows+'<tr class="daily-total-row"><td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+totalClass+'">'+signedMoney(dailyTotal)+'</b></td></tr>';
+    }).join("") :
+      '<tr><td colspan="2" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
   }
   function renderViviLedger(){
-    const all=[...(data.viviEntries||[])].sort((a,b)=>recordDate(a).localeCompare(recordDate(b))||(a.createdAt||"").localeCompare(b.createdAt||""));
-    let m=0,v=0;const rows=all.map(item=>{m+=Number(item.mandiriAmount||0);v+=Number(item.viviAmount||0);return {item,m,v};})
-      .filter(x=>inSelectedDateRange(recordDate(x.item))).reverse();
+    const rows=[...(data.viviEntries||[])]
+      .filter(item=>inSelectedDateRange(recordDate(item)))
+      .sort((a,b)=>recordDate(b).localeCompare(recordDate(a))||(b.createdAt||"").localeCompare(a.createdAt||""))
+      .map(item=>({item}));
     const groups=groupEntriesByDate(rows,row=>recordDate(row.item));
     $("#ledgerTable").classList.remove("livin-table");
     $("#ledgerTable").classList.add("vivi-table");
     $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
     $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang · "+groups.length+" hari";
-    $("#ledgerRows").innerHTML=rows.length?groups.map(group=>group.items.map((row,index)=>{
-      const item=row.item;
-      const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
-      return '<tr>'+dateCell+
-        '<td><div class="flow-cell"><small>'+formatTime(item.createdAt)+'</small><b>'+signedMoney(item.inputAmount)+'</b></div></td>'+
-        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.mandiriAmount)+'</b><small>Total: '+money(row.m)+'</small></div></td>'+
-        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.viviAmount)+'</b><small>Total: '+money(row.v)+'</small></div></td></tr>';
-    }).join("")).join(""):'<tr><td colspan="4" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
+    $("#ledgerRows").innerHTML=rows.length?groups.map(group=>{
+      const totalInput=group.items.reduce((sum,row)=>sum+Number(row.item.inputAmount||0),0);
+      const totalMandiri=group.items.reduce((sum,row)=>sum+Number(row.item.mandiriAmount||0),0);
+      const totalVivi=group.items.reduce((sum,row)=>sum+Number(row.item.viviAmount||0),0);
+      const rowsHtml=group.items.map((row,index)=>{
+        const item=row.item;
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+(group.items.length+1)+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+        const inputAmount=Number(item.inputAmount||0),mandiriAmount=Number(item.mandiriAmount||0),viviAmount=Number(item.viviAmount||0);
+        const inputClass=inputAmount>0?"income-cell":inputAmount<0?"expense-cell":"";
+        const mandiriClass=mandiriAmount>0?"income-cell":mandiriAmount<0?"expense-cell":"";
+        const viviClass=viviAmount>0?"income-cell":viviAmount<0?"expense-cell":"";
+        return '<tr>'+dateCell+
+          '<td><div class="flow-cell '+inputClass+'"><b>'+signedMoney(inputAmount)+'</b></div></td>'+
+          '<td><div class="flow-cell '+mandiriClass+'"><b>'+signedMoney(mandiriAmount)+'</b></div></td>'+
+          '<td><div class="flow-cell '+viviClass+'"><b>'+signedMoney(viviAmount)+'</b></div></td></tr>';
+      }).join("");
+      const inputTotalClass=totalInput>0?"positive":totalInput<0?"negative":"";
+      const mandiriTotalClass=totalMandiri>0?"positive":totalMandiri<0?"negative":"";
+      const viviTotalClass=totalVivi>0?"positive":totalVivi<0?"negative":"";
+      return rowsHtml+'<tr class="daily-total-row">'+
+        '<td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+inputTotalClass+'">'+signedMoney(totalInput)+'</b></td>'+
+        '<td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+mandiriTotalClass+'">'+signedMoney(totalMandiri)+'</b></td>'+
+        '<td class="daily-total-cell"><small>TOTAL HARI</small><b class="'+viviTotalClass+'">'+signedMoney(totalVivi)+'</b></td></tr>';
+    }).join(""):'<tr><td colspan="4" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
   }
   function renderLedger(){
     if(isLivinSelected()){renderLivinLedger();return;}
@@ -288,14 +309,19 @@
     const groups=groupEntriesByDate(entries,item=>item.date);
     $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">JENIS / KETERANGAN</th><th scope="col">NOMINAL</th></tr>';
     $("#ledgerCount").textContent=entries.length+" catatan dalam rentang · "+groups.length+" hari";
-    $("#ledgerRows").innerHTML=entries.length?groups.map(group=>group.items.map((item,index)=>{
-      const tx=item.tx,id=String(tx.id||"").slice(0,8);
-      const incoming=item.side==="income",amountClass=incoming?"income-cell":"expense-cell";
-      const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
-      return '<tr>'+dateCell+
-        '<td><div class="flow-cell"><small class="entry-time">'+formatTime(tx.createdAt)+'</small><strong class="'+amountClass+'">'+escapeHtml(item.label)+'</strong></div></td>'+
-        '<td class="amount-cell '+amountClass+'"><b>'+(incoming?"+":"−")+money(item.amount)+'</b><small>ID '+escapeHtml(id)+'</small></td></tr>';
-    }).join("")).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
+    $("#ledgerRows").innerHTML=entries.length?groups.map(group=>{
+      const dailyNet=group.items.reduce((sum,item)=>sum+(item.side==="income"?item.amount:-item.amount),0);
+      const rowsHtml=group.items.map((item,index)=>{
+        const tx=item.tx,id=String(tx.id||"").slice(0,8);
+        const incoming=item.side==="income",amountClass=incoming?"income-cell":"expense-cell";
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+(group.items.length+1)+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+        return '<tr>'+dateCell+
+          '<td><div class="flow-cell"><strong class="'+amountClass+'">'+escapeHtml(item.label)+'</strong></div></td>'+
+          '<td class="amount-cell '+amountClass+'"><b>'+(incoming?"+":"−")+money(item.amount)+'</b><small>ID '+escapeHtml(id)+'</small></td></tr>';
+      }).join("");
+      const totalClass=dailyNet>0?"positive":dailyNet<0?"negative":"";
+      return rowsHtml+'<tr class="daily-total-row"><td class="daily-total-label">TOTAL HARI</td><td class="daily-total-amount"><b class="'+totalClass+'">'+signedMoney(dailyNet)+'</b></td></tr>';
+    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
   }
     function renderChat() {
     const stored = data.chatLog || [];
@@ -645,7 +671,33 @@
     const el = document.createElement("div"); el.className = "toast"; el.textContent = message;
     $("#toastRegion").append(el); setTimeout(() => el.remove(), 2800);
   }
+  async function forceRefreshApp() {
+    const button=$("#forceRefresh");
+    if(button.disabled)return;
+    if(!window.confirm("Paksa muat ulang E-Money dan ambil cache terbaru? Semua catatan IN, V, dan L tetap tersimpan."))return;
+    button.disabled=true;
+    try {
+      if("serviceWorker" in navigator){
+        const registration=await navigator.serviceWorker.getRegistration();
+        if(registration)await registration.unregister();
+      }
+      if("caches" in window){
+        const keys=await caches.keys();
+        await Promise.all(keys.filter(key=>key.toLowerCase().startsWith("e-money-")).map(key=>caches.delete(key)));
+      }
+      const url=new URL(window.location.href);
+      url.searchParams.set("_force",String(Date.now()));
+      url.hash="";
+      window.location.replace(url.toString());
+    }catch(error){
+      console.error(error);
+      button.disabled=false;
+      toast("Force reset cache gagal. Coba muat ulang halaman secara manual.");
+    }
+  }
+
   function bindEvents() {
+    $("#forceRefresh").addEventListener("click", forceRefreshApp);
     document.addEventListener("click", event => {
       const account = event.target.closest("[data-account]");
       if (!account) return;
