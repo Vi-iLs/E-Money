@@ -159,6 +159,16 @@
     const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
     return values.year + "-" + values.month + "-" + values.day;
   }
+  function commandTimestamp(dateKey) {
+    const now = new Date();
+    if (!dateKey) return now.getTime();
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+    }).formatToParts(now).map(part => [part.type, part.value]));
+    const localStamp = dateKey + "T" + parts.hour + ":" + parts.minute + ":" + parts.second +
+      "." + String(now.getMilliseconds()).padStart(3, "0") + "+07:00";
+    return new Date(localStamp).getTime();
+  }
   function jakartaSlotDate(dateKey) {
     const [year, month, day] = dateKey.split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, day, 16, 30, 0));
@@ -767,7 +777,7 @@
       const from = mentions[0].account, to = mentions[1].account, amount = Math.abs(signedAmount);
       const available = accountBalance(from.id);
       if (available < amount) return "Saldo " + displayAccountName(from) + " tidak cukup untuk transfer " + money(amount) + ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
-      const timestamp = dateOverride ? new Date(dateOverride + "T12:00:00+07:00") : new Date();
+      const timestamp = new Date(commandTimestamp(dateOverride));
       data.transactions.push({
         id: makeId(), type: "transfer", description: "Transfer " + displayAccountName(from) + " ke " + displayAccountName(to),
         amount, date: jakartaDateKey(timestamp), fromAccountId: from.id, toAccountId: to.id,
@@ -799,7 +809,7 @@
         simulated.set(to.id, (simulated.has(to.id) ? simulated.get(to.id) : accountBalance(to.id)) + amount);
         planned.push({ from, to, amount });
       }
-      const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
+      const baseTime = commandTimestamp(dateOverride);
       const created = planned.map((item, index) => {
         const timestamp = new Date(baseTime + index);
         const tx = {
@@ -826,7 +836,7 @@
     const explicitLivin = /^(?:livin|l)$/i.test(sequenceLabel);
     if (sequence.length && (explicitLivin || (!explicitVivi && isLivinSelected()))) {
       if (sequenceLabel && !explicitLivin) return "Saat mode Livin, masukkan angka bertanda saja, misalnya +200+500-800.";
-      const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
+      const baseTime = commandTimestamp(dateOverride);
       const created = sequence.map((item,index) => {
         const timestamp = new Date(baseTime + index);
         const entry = {
@@ -845,7 +855,7 @@
     if (sequence.length && (explicitVivi || (!explicitLivin && isViviSelected()))) {
       if (sequenceLabel && !explicitVivi) return "Saat mode Vivi, masukkan nominal saja, misalnya +340 atau +340+200.";
       if (sequence.some(item => item.amount < 0)) return "Input V harus menggunakan nominal positif, misalnya +340. Gunakan Reset V untuk mengosongkan catatan.";
-      const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
+      const baseTime = commandTimestamp(dateOverride);
       const created = sequence.map((item, index) => {
         const calculated = calculateViviAmounts(item.amount);
         const timestamp = new Date(baseTime + index);
@@ -871,7 +881,7 @@
     const descriptionText = stripSignedAmountSequence(raw, sequence);
     const descriptionMentions = findAccountMentions(descriptionText);
     const description = transactionDescription(descriptionText, descriptionMentions, "income");
-    const baseTime = dateOverride ? new Date(dateOverride + "T12:00:00+07:00").getTime() : Date.now();
+    const baseTime = commandTimestamp(dateOverride);
     const createdTransactions = sequence.map((item, index) => {
       const type = item.amount > 0 ? "income" : "expense";
       const amount = Math.abs(item.amount);
