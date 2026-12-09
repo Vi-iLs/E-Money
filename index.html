@@ -13,10 +13,10 @@
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <a class="brand" href="#" aria-label="E-Money Beranda">
-        <span class="brand-mark">E</span>
+      <div class="brand">
+        <button class="brand-mark force-refresh" id="forceRefresh" type="button" title="Paksa muat ulang aplikasi" aria-label="Force reset cache E-Money">E</button>
         <span><strong>E-Money</strong><small>PERSONAL LEDGER</small></span>
-      </a>
+      </div>
       <div class="header-actions">
         <span class="today-label" id="todayLabel"></span>
         <button class="backup-button" id="exportBackup" type="button">↓ Backup</button>
@@ -45,7 +45,7 @@
         <div class="ledger-count-row"><strong>Catatan dalam rentang</strong><span id="ledgerCount">0 catatan</span></div>
         <div class="ledger-scroll">
           <table id="ledgerTable" class="ledger-table">
-            <thead id="ledgerHead"><tr><th scope="col">TANGGAL / JAM</th><th scope="col">JENIS / KETERANGAN</th><th scope="col">NOMINAL</th></tr></thead>
+            <thead id="ledgerHead"><tr><th scope="col">TANGGAL</th><th scope="col">JENIS / KETERANGAN</th><th scope="col">NOMINAL</th></tr></thead>
             <tbody id="ledgerRows"><tr><td colspan="3" class="empty-row">Memuat catatan...</td></tr></tbody>
           </table>
         </div>
@@ -79,6 +79,6 @@
   </section>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="app.js"></script>
-  <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+  <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {}));</script>
 </body>
 </html>
