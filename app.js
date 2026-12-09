@@ -355,7 +355,8 @@
       "Koreksi IN: koreksi transaksi terakhir nominal 250 atau keterangan Belanja.",
       "Ubah tanggal IN: koreksi transaksi [ID] tanggal 2026-12-01.",
       "Hapus IN: hapus transaksi terakhir.",
-      "Nominal 220 berarti Rp220.000. Format 220.000 juga berarti Rp220.000."
+      "Nominal 220 berarti Rp220.000. Format 220.000 juga berarti Rp220.000.",
+      "Koreksi catatan: E 04/12 +1850/+1850000. Nominal pada perintah E dibaca persis sebagai rupiah. Berlaku untuk IN, V, dan L."
     ].join("\n");
   }
     function transactionDescription(text, accountMentions, type) {
@@ -378,6 +379,70 @@
   async function runChatCommand(rawInput) {
     let raw = String(rawInput || "").trim();
     if (!raw) return "Tulis perintah terlebih dahulu.";
+  function parseExactRupiahToken(token) {
+    const raw = String(token || "").trim();
+    const match = raw.match(/^([+-]?)(\d+(?:[.,]\d{3})*)$/);
+    if (!match) return null;
+    const value = Number(match[2].replace(/[.,]/g, ""));
+    if (!Number.isSafeInteger(value)) return null;
+    return (match[1] === "-" ? -1 : 1) * value;
+  }
+  function signedStoredAmount(tx) {
+    return tx.type === "expense" ? -Math.abs(Number(tx.amount || 0)) : Math.abs(Number(tx.amount || 0));
+  }
+  async function correctEntryByCommand(raw) {
+    const match = String(raw).match(/^E\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s+([+-]?\d[\d.,]*)\s*\/\s*([+-]?\d[\d.,]*)$/i);
+    if (!match) return null;
+    const day = Number(match[1]), month = Number(match[2]);
+    const year = match[3] ? Number(match[3]) : Number(today().slice(0, 4));
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+      return "Tanggal koreksi tidak valid. Gunakan E DD/MM +lama/+baru.";
+    }
+    const oldAmount = parseExactRupiahToken(match[4]);
+    const newAmount = parseExactRupiahToken(match[5]);
+    if (oldAmount === null || newAmount === null || oldAmount === 0 || newAmount === 0) {
+      return "Nominal koreksi tidak valid. Gunakan angka rupiah utuh, contoh E 04/12 +1850/+1850000.";
+    }
+    const date = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    const candidates = [];
+    (data.transactions || []).forEach(item => {
+      if (item.date === date && signedStoredAmount(item) === oldAmount) candidates.push({kind:"IN",item});
+    });
+    (data.livinEntries || []).forEach(item => {
+      if (item.date === date && Number(item.amount || 0) === oldAmount) candidates.push({kind:"L",item});
+    });
+    (data.viviEntries || []).forEach(item => {
+      if (item.date === date && Number(item.inputAmount || 0) === oldAmount) candidates.push({kind:"V",item});
+    });
+    if (!candidates.length) {
+      return "Catatan tanggal " + formatDate(date) + " dengan nominal " + money(oldAmount) + " tidak ditemukan. Nominal perintah E dibaca persis sebagai rupiah.";
+    }
+    if (candidates.length > 1) {
+      return "Ditemukan " + candidates.length + " catatan dengan tanggal dan nominal sama. Koreksi dibatalkan agar tidak mengubah catatan yang salah.";
+    }
+    const target = candidates[0];
+    if (target.kind === "IN") {
+      target.item.type = newAmount < 0 ? "expense" : "income";
+      target.item.amount = Math.abs(newAmount);
+    } else if (target.kind === "L") {
+      target.item.amount = newAmount;
+    } else {
+      if (newAmount <= 0) return "Nominal V harus positif. Koreksi dibatalkan.";
+      const calculated = calculateViviAmounts(newAmount);
+      target.item.inputAmount = newAmount;
+      target.item.mandiriAmount = calculated.mandiriAmount;
+      target.item.viviAmount = calculated.viviAmount;
+      target.item.multiplied = calculated.multiplied;
+    }
+    target.item.updatedAt = new Date().toISOString();
+    await persist();
+    renderAll();
+    return "Berhasil mengoreksi " + target.kind + " tanggal " + formatDate(date) + ": " + money(oldAmount) + " menjadi " + money(newAmount) + ".";
+  }
+
+    const correctionResult = await correctEntryByCommand(raw);
+    if (correctionResult !== null) return correctionResult;
     let dateOverride = null;
     const datePrefix = raw.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s+(.+)$/);
     if (datePrefix) {
