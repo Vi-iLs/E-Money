@@ -4,11 +4,9 @@
   const DEFAULT_DATA = {
     id: "main",
     accounts: [
-      { id: "acc_bca", name: "BCA Pribadi", type: "bank", openingBalance: 0, createdAt: new Date().toISOString() },
-      { id: "acc_bri", name: "BRI", type: "bank", openingBalance: 0, createdAt: new Date().toISOString() },
       { id: "acc_invest", name: "Invest", type: "investment", openingBalance: 0, createdAt: new Date().toISOString(), periodStartAt: new Date().toISOString(), periodOpeningBalance: 0, periodNumber: 1 }
     ],
-    transactions: [], chatLog: [], viviEntries: [], ui: { selectedAccountId: "acc_bca" },
+    transactions: [], chatLog: [], viviEntries: [], livinEntries: [], ui: { selectedAccountId: "acc_invest" },
     bookkeeping: { lastCheckedAt: new Date().toISOString(), snapshots: [] }
   };
   let db, data;
@@ -29,12 +27,16 @@
     return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short" }).format(new Date(y, m - 1, d));
   };
   const displayAccountName = account => {
-    if (!account) return "Rekening tidak ditemukan";
+    if (!account) return "Rekaman lama";
     if (account.id === "acc_bca" || normalizeText(account.name) === "bca pribadi") return "BCA";
+    if (account.id === "acc_bri" || normalizeText(account.name) === "bri") return "BRI";
     if (account.type === "investment" || /invest/i.test(account.name)) return "IN";
     return account.name;
   };
-  const accountName = id => displayAccountName(data.accounts.find(account => account.id === id));
+  const accountName = id => displayAccountName(
+    data.accounts.find(account => account.id === id) ||
+    data.archivedData?.accounts?.find(account => account.id === id)
+  );
   const isViviSelected = () => data?.ui?.selectedAccountId === "special:vivi";
   const isLivinSelected = () => data?.ui?.selectedAccountId === "special:livin";
   const selectedAccount = () => (isViviSelected() || isLivinSelected()) ? null : (data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0]);
@@ -111,8 +113,6 @@
     const name = normalizeText(account.name), aliases = [name], first = name.split(" ")[0];
     if (first && first.length >= 3 && first !== name) aliases.push(first);
     if (account.type === "investment" || /invest/.test(name)) aliases.push("invest", "in");
-    if (account.id === "acc_bca" || /bca/.test(name)) aliases.push("bc");
-    if (account.id === "acc_bri" || /^bri$/.test(name)) aliases.push("br");
     return [...new Set(aliases)].sort((a, b) => b.length - a.length);
   }
   function findAccountMentions(text) {
@@ -217,55 +217,82 @@
       totalBalance, accountBalances, incomeOnDate: income, expenseOnDate: expense, investmentReports
     });
   }
-  function cleanOldPiutangData() {
+  function cleanLegacyBorrowingData() {
     data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
     data.bookkeeping.snapshots ||= [];
-    if (data.bookkeeping.noReceivablesMigrationDone) return;
-    data.transactions = (data.transactions || []).filter(tx =>
-      !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId
-    );
+    if (data.bookkeeping.legacyBorrowingCleanupV2) return;
+    const keepTransaction = tx => !["loan","loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId;
+    data.transactions = (data.transactions || []).filter(keepTransaction);
     data.transactions.forEach(tx => { delete tx.category; delete tx.receivableId; delete tx.paymentId; });
-    delete data.receivables;
-    delete data.categories;
-    data.chatLog = (data.chatLog || []).filter(item =>
-      !/piutang|pinjam|peminjam|cicilan|pembayaran piutang|kategori|category/i.test(item.text || "")
-    );
-    const snapshots = [...data.bookkeeping.snapshots].sort((a, b) => (a.scheduledFor || "").localeCompare(b.scheduledFor || ""));
-    const investmentBalances = new Map();
-    snapshots.forEach(snapshot => {
-      const cutoff = snapshot.scheduledFor || new Date((snapshot.date || today()) + "T16:30:00+07:00").toISOString();
-      snapshot.accountBalances = data.accounts.map(account => ({
-        accountId: account.id, name: account.name, type: account.type,
-        balance: accountBalanceAt(account.id, cutoff)
-      }));
-      snapshot.totalBalance = snapshot.accountBalances.reduce((sum, item) => sum + item.balance, 0);
+    delete data.receivables; delete data.categories; delete data.bookkeeping.totalOutstandingReceivables;
+    data.chatLog = (data.chatLog || []).filter(item => !/piutang|pinjam|peminjam|cicilan|pembayaran piutang|kategori|category/i.test(item.text || ""));
+    data.bookkeeping.snapshots.forEach(snapshot => {
       delete snapshot.totalOutstandingReceivables;
-      snapshot.incomeOnDate = data.transactions.filter(tx => tx.date === snapshot.date && tx.type === "income").reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-      snapshot.expenseOnDate = data.transactions.filter(tx => tx.date === snapshot.date && tx.type === "expense").reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
       (snapshot.investmentReports || []).forEach(report => {
-        const account = data.accounts.find(item => item.id === report.accountId);
-        report.transactions = (report.transactions || []).filter(tx =>
-          !["loan", "loan_payment"].includes(tx.type) && !tx.receivableId && !tx.paymentId
-        );
+        report.transactions = (report.transactions || []).filter(keepTransaction);
         report.transactions.forEach(tx => { delete tx.category; delete tx.receivableId; delete tx.paymentId; });
-        if (!account) return;
-        const opening = investmentBalances.has(account.id) ? investmentBalances.get(account.id) : Number(report.openingBalance ?? account.openingBalance ?? 0);
-        report.openingBalance = opening;
-        report.income = report.transactions.filter(tx => tx.type === "income" && tx.accountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-        report.expense = report.transactions.filter(tx => tx.type === "expense" && tx.accountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-        report.transferIn = report.transactions.filter(tx => tx.type === "transfer" && tx.toAccountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-        report.transferOut = report.transactions.filter(tx => tx.type === "transfer" && tx.fromAccountId === account.id).reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-        report.netMovement = report.income - report.expense + report.transferIn - report.transferOut;
-        report.closingBalance = opening + report.netMovement;
-        report.totalIn = report.income + report.transferIn;
-        report.totalOut = report.expense + report.transferOut;
-        investmentBalances.set(account.id, report.closingBalance);
       });
     });
-    data.bookkeeping.noReceivablesMigrationDone = true;
-    data.ui ||= { selectedAccountId: "acc_bca" };
-    if (!data.accounts.some(account => account.id === data.ui.selectedAccountId)) data.ui.selectedAccountId = data.accounts[0]?.id || "";
+    data.bookkeeping.legacyBorrowingCleanupV2 = true;
   }
+
+  function migrateToRecordingOnly() {
+    data.archivedData ||= {};
+    data.archivedData.accounts ||= [];
+    data.archivedData.transactions ||= [];
+    data.archivedData.chatLog ||= [];
+    if (data.recordingOnlyModel === 1) return;
+    const previousAccounts = data.accounts || [];
+    const investmentAccounts = previousAccounts.filter(account => account.type === "investment" || /invest/i.test(normalizeText(account.name)));
+    const primary = investmentAccounts.find(account => account.id === "acc_invest") || investmentAccounts[0] || {
+      id:"acc_invest",name:"Invest",type:"investment",openingBalance:0,createdAt:new Date().toISOString(),
+      periodStartAt:new Date().toISOString(),periodOpeningBalance:0,periodNumber:1
+    };
+    const mergeById = (target,incoming) => {
+      const ids = new Set(target.map(item=>item.id));
+      incoming.forEach(item=>{if(!ids.has(item.id)){target.push(item);ids.add(item.id);}});
+    };
+    mergeById(data.archivedData.accounts,previousAccounts.filter(account=>account.id!==primary.id));
+    const keptTransactions=[],archivedTransactions=[];
+    (data.transactions||[]).forEach(tx=>{
+      const belongsToIN=tx.accountId===primary.id||tx.fromAccountId===primary.id||tx.toAccountId===primary.id;
+      (belongsToIN?keptTransactions:archivedTransactions).push(tx);
+    });
+    mergeById(data.archivedData.transactions,archivedTransactions);
+    data.accounts=[primary];data.transactions=keptTransactions;
+    if((data.chatLog||[]).length){data.archivedData.chatLog.push(...data.chatLog);data.chatLog=[];}
+    data.ui||={};
+    if(!["special:vivi","special:livin",primary.id].includes(data.ui.selectedAccountId))data.ui.selectedAccountId=primary.id;
+    if(!data.ui.selectedAccountId)data.ui.selectedAccountId=primary.id;
+    data.recordingOnlyModel=1;
+  }
+  function recordDate(item) {
+    if(item?.date&&/^\d{4}-\d{2}-\d{2}$/.test(item.date))return item.date;
+    if(item?.createdAt){const stamp=new Date(item.createdAt);if(!Number.isNaN(stamp.getTime()))return jakartaDateKey(stamp);}
+    return "";
+  }
+  function allRecordedDates() {
+    return [...(data.transactions||[]).map(recordDate),...(data.viviEntries||[]).map(recordDate),
+      ...(data.livinEntries||[]).map(recordDate),...(data.bookkeeping?.snapshots||[]).map(recordDate)].filter(Boolean).sort();
+  }
+  function defaultRangeFromDate(){const dates=allRecordedDates();return dates[0]||today().slice(0,7)+"-01";}
+  function defaultRangeToDate(){const dates=allRecordedDates();return dates.length&&dates[dates.length-1]>today()?dates[dates.length-1]:today();}
+  function getDateRange(){
+    data.ui||={};data.ui.rangeDateFrom||=defaultRangeFromDate();data.ui.rangeDateTo||=defaultRangeToDate();
+    if(data.ui.rangeDateFrom>data.ui.rangeDateTo){const swap=data.ui.rangeDateFrom;data.ui.rangeDateFrom=data.ui.rangeDateTo;data.ui.rangeDateTo=swap;}
+    return {from:data.ui.rangeDateFrom,to:data.ui.rangeDateTo};
+  }
+  function syncDateRangeInputs(){
+    const range=getDateRange(),from=$("#rangeDateFrom"),to=$("#rangeDateTo");
+    if(from&&from.value!==range.from)from.value=range.from;
+    if(to&&to.value!==range.to)to.value=range.to;
+  }
+  function inSelectedDateRange(date){const range=getDateRange();return !!date&&date>=range.from&&date<=range.to;}
+  function filteredEntries(entries){
+    return (entries||[]).filter(item=>inSelectedDateRange(recordDate(item)))
+      .sort((a,b)=>recordDate(a).localeCompare(recordDate(b))||(a.createdAt||"").localeCompare(b.createdAt||""));
+  }
+  
   function nextBookkeepingSlot() {
     const now = new Date(), startKey = jakartaDateKey(now), [y, m, d] = startKey.split("-").map(Number);
     for (let index = 0; index < 8; index++) {
@@ -383,182 +410,101 @@
     const number = Number(value || 0);
     return (number > 0 ? "+" : number < 0 ? "−" : "") + money(Math.abs(number));
   }
-  function calculateBcaBriSummary() {
-    const coreIds = new Set(["acc_bca", "acc_bri"]);
-    let income = 0, expense = 0;
-    data.transactions.forEach(tx => {
-      const amount = Number(tx.amount || 0);
-      if (tx.type === "income" && coreIds.has(tx.accountId)) income += amount;
-      else if (tx.type === "expense" && coreIds.has(tx.accountId)) expense += amount;
-      else if (tx.type === "transfer") {
-        const fromCore = coreIds.has(tx.fromAccountId);
-        const toCore = coreIds.has(tx.toAccountId);
-        if (fromCore && !toCore) expense += amount;
-        else if (!fromCore && toCore) income += amount;
-      }
-    });
-    const balance = data.accounts.filter(account => coreIds.has(account.id))
-      .reduce((sum, account) => sum + accountBalance(account.id), 0);
-    return { income, expense, difference: income - expense, balance };
-  }
-  function renderBankSummary() {
-    const summary = calculateBcaBriSummary();
-    $("#summaryIn").textContent = signedMoney(summary.income);
-    $("#summaryOut").textContent = signedMoney(-summary.expense);
-    $("#summaryDifference").textContent = signedMoney(summary.difference);
-    $("#summaryBalance").textContent = signedMoney(summary.balance);
-  }
   function renderInvestHistory() {
-    const rows = [...(data.bookkeeping?.snapshots || [])]
-      .sort((a, b) => (b.scheduledFor || "").localeCompare(a.scheduledFor || ""))
-      .flatMap(snapshot => (snapshot.investmentReports || []).map(report => ({ snapshot, report })));
-    $("#investArchiveSummary").innerHTML = rows.length ? rows.map(({snapshot,report}) => {
-      const incoming = Number(report.totalIn ?? (report.income || 0) + (report.transferIn || 0));
-      const outgoing = Number(report.totalOut ?? (report.expense || 0) + (report.transferOut || 0));
-      const label = snapshot.kind === "migration" ? "Saldo sebelum reset" : "Tutup " + formatDate(snapshot.date);
-      return '<article class="history-item">' +
-        '<div class="history-item-head"><strong>' + escapeHtml(label) + '</strong><small>' + formatDate(snapshot.date) + ' · ' + formatTime(snapshot.scheduledFor || snapshot.createdAt) + '</small></div>' +
-        '<div class="history-values"><span>Masuk <b class="positive">' + signedMoney(incoming) + '</b></span>' +
-        '<span>Keluar <b class="negative">' + signedMoney(-outgoing) + '</b></span>' +
-        '<span>Sisa <b>' + signedMoney(report.closingBalance) + '</b></span></div></article>';
-    }).join("") : '<p class="history-empty">Ringkasan IN akan muncul setelah penutupan periode pertama.</p>';
+    const range=getDateRange();
+    const rows=[...(data.bookkeeping?.snapshots||[])].filter(snapshot=>recordDate(snapshot)>=range.from&&recordDate(snapshot)<=range.to)
+      .sort((a,b)=>(b.scheduledFor||"").localeCompare(a.scheduledFor||""))
+      .flatMap(snapshot=>(snapshot.investmentReports||[]).filter(report=>!data.accounts[0]||report.accountId===data.accounts[0].id).map(report=>({snapshot,report})));
+    $("#investArchiveSummary").innerHTML=rows.length?rows.map(({snapshot,report})=>{
+      const incoming=Number(report.totalIn??(report.income||0)+(report.transferIn||0));
+      const outgoing=Number(report.totalOut??(report.expense||0)+(report.transferOut||0));
+      const label=snapshot.kind==="migration"?"Saldo sebelum reset":"Tutup "+formatDate(snapshot.date);
+      return '<article class="history-item"><div class="history-item-head"><strong>'+escapeHtml(label)+'</strong><small>'+
+        formatDate(snapshot.date)+' · '+formatTime(snapshot.scheduledFor||snapshot.createdAt)+'</small></div>'+
+        '<div class="history-values"><span>Masuk <b>'+signedMoney(incoming)+'</b></span><span>Keluar <b>'+signedMoney(-outgoing)+'</b></span>'+
+        '<span>Sisa <b>'+signedMoney(report.closingBalance)+'</b></span></div></article>';
+    }).join(""):'<p class="history-empty">Belum ada arsip IN pada rentang tanggal ini.</p>';
   }
-  function renderSummary() {
-    const account = selectedAccount();
-    const resetVivi = $("#resetVivi");
-    const resetLivin = $("#resetLivin");
-    const livinFilter = $("#livinFilterPanel");
-    const livinFooter = $("#livinTotalFooter");
-    if (isLivinSelected()) {
-      const entries = data.livinEntries || [];
-      const total = entries.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      $("#selectedAccountName").textContent = "L";
-      $("#selectedAccountBalance").textContent = signedMoney(total);
-      $("#selectedBalanceLabel").textContent = "Total seluruh catatan";
-      $("#periodLabel").textContent = "Catatan terpisah dari rekening";
-      resetVivi.hidden = true;
-      resetLivin.hidden = false;
-      resetLivin.disabled = entries.length === 0;
-      livinFilter.hidden = false;
-      livinFooter.hidden = false;
-      syncLivinDateInputs();
-      return;
-    }
-    livinFilter.hidden = true;
-    livinFooter.hidden = true;
-    resetLivin.hidden = true;
-    if (isViviSelected()) {
-      const entries = data.viviEntries || [];
-      const mandiriTotal = entries.reduce((sum, item) => sum + Number(item.mandiriAmount || 0), 0);
-      const viviTotal = entries.reduce((sum, item) => sum + Number(item.viviAmount || 0), 0);
-      $("#selectedAccountName").textContent = "V";
-      $("#selectedAccountBalance").textContent = "M " + signedMoney(mandiriTotal) + " · V " + signedMoney(viviTotal);
-      $("#selectedBalanceLabel").textContent = "Total akumulasi";
-      $("#periodLabel").textContent = "Terpisah dari saldo BCA, BRI, dan IN";
-      resetVivi.hidden = false;
-      resetVivi.disabled = entries.length === 0;
-      return;
-    }
-    if (resetVivi) resetVivi.hidden = true;
-    if (!account) return;
-    $("#selectedAccountName").textContent = displayAccountName(account);
-    $("#selectedAccountBalance").textContent = money(accountBalance(account.id));
-    $("#selectedBalanceLabel").textContent = "Saldo rekening";
-    $("#periodLabel").textContent = account.type === "investment"
-      ? "Periode IN " + (account.periodNumber || 1) + " · dimulai dari Rp0"
-      : "Saldo berjalan · seluruh catatan";
-  }
-  function defaultLivinFromDate() { return today().slice(0,7) + "-01"; }
-  function syncLivinDateInputs() {
-    data.ui ||= {};
-    if (!data.ui.livinDateFrom) data.ui.livinDateFrom = defaultLivinFromDate();
-    if (!data.ui.livinDateTo) data.ui.livinDateTo = today();
-    const from = $("#livinDateFrom"), to = $("#livinDateTo");
-    if (from && from.value !== data.ui.livinDateFrom) from.value = data.ui.livinDateFrom;
-    if (to && to.value !== data.ui.livinDateTo) to.value = data.ui.livinDateTo;
-  }
-  function getLivinFilteredEntries() {
-    const from = data.ui?.livinDateFrom || defaultLivinFromDate();
-    const to = data.ui?.livinDateTo || today();
-    return (data.livinEntries || []).filter(item => item.date >= from && item.date <= to)
-      .sort((a,b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || "").localeCompare(b.createdAt || ""));
-  }
-  function renderLivinLedger() {
-    const entries = getLivinFilteredEntries();
-    $("#ledgerHead").innerHTML = '<tr><th scope="col">TANGGAL / JAM</th><th scope="col">CATATAN</th></tr>';
-    $("#ledgerCount").textContent = entries.length + " catatan";
-    $("#ledgerRows").innerHTML = entries.length ? '<tr><td colspan="2"><div class="livin-entry-grid">' +
-      entries.map(item => {
-        const positive = Number(item.amount || 0) >= 0;
-        return '<article class="livin-entry ' + (positive ? "is-positive" : "is-negative") + '">' +
-          '<small>' + formatShortDate(item.date) + ' · ' + formatTime(item.createdAt) + '</small>' +
-          '<strong>' + signedMoney(item.amount) + '</strong></article>';
-      }).join("") + '</div></td></tr>' :
-      '<tr><td colspan="2" class="empty-row">Tidak ada catatan pada rentang tanggal ini.</td></tr>';
-    const total = entries.reduce((sum,item) => sum + Number(item.amount || 0),0);
-    const incoming = entries.filter(item => item.amount > 0).reduce((sum,item) => sum + item.amount,0);
-    const outgoing = entries.filter(item => item.amount < 0).reduce((sum,item) => sum + Math.abs(item.amount),0);
-    $("#livinFooterIn").textContent = signedMoney(incoming);
-    $("#livinFooterOut").textContent = signedMoney(-outgoing);
-    $("#livinFooterNet").textContent = signedMoney(total);
-    $("#livinFooterNet").className = total >= 0 ? "livin-total-net positive" : "livin-total-net negative";
-  }
-  function renderViviLedger() {
-    const entries = [...(data.viviEntries || [])].sort((a, b) =>
-      (a.date || "").localeCompare(b.date || "") || (a.createdAt || "").localeCompare(b.createdAt || "")
-    );
-    let mandiriRunning = 0, viviRunning = 0;
-    const rows = entries.map(item => {
-      mandiriRunning += Number(item.mandiriAmount || 0);
-      viviRunning += Number(item.viviAmount || 0);
-      return { item, mandiriRunning, viviRunning };
-    }).reverse();
-    $("#ledgerHead").innerHTML = '<tr><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
-    $("#ledgerCount").textContent = entries.length + " catatan hitungan";
-    $("#ledgerRows").innerHTML = rows.length ? rows.map(({item,mandiriRunning,viviRunning}) => {
-      const stamp = formatShortDate(item.date) + " · " + formatTime(item.createdAt);
-      return '<tr>' +
-        '<td><div class="flow-cell"><small>' + stamp + '</small><strong>Input</strong><b>' + signedMoney(item.inputAmount) + '</b></div></td>' +
-        '<td><div class="flow-cell income-cell"><b>' + signedMoney(item.mandiriAmount) + '</b><small>Total: ' + money(mandiriRunning) + '</small></div></td>' +
-        '<td><div class="flow-cell income-cell"><b>' + signedMoney(item.viviAmount) + '</b><small>Total: ' + money(viviRunning) + '</small></div></td>' +
-        '</tr>';
-    }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada data V. Ketik +340 di Chat.</td></tr>';
-  }
-  function renderLedger() {
-    if (isLivinSelected()) { $("#ledgerTable").classList.add("livin-table"); renderLivinLedger(); return; }
-    $("#ledgerTable").classList.remove("livin-table");
-    if (isViviSelected()) { renderViviLedger(); return; }
-    $("#ledgerHead").innerHTML = '<tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SISA UANG</th></tr>';
-    const account = selectedAccount();
-    if (!account) {
-      $("#ledgerRows").innerHTML = '<tr><td colspan="3" class="empty-row">Belum ada rekening.</td></tr>';
-      return;
-    }
-    const entries = [];
-    data.transactions.forEach(tx => {
-      if (tx.type === "income" && tx.accountId === account.id) entries.push({ tx, side: "income", movement: Number(tx.amount || 0), amount: Number(tx.amount || 0), label: tx.description || "Pemasukan" });
-      else if (tx.type === "expense" && tx.accountId === account.id) entries.push({ tx, side: "expense", movement: -Number(tx.amount || 0), amount: Number(tx.amount || 0), label: tx.description || "Pengeluaran" });
-      else if (tx.type === "transfer" && tx.fromAccountId === account.id) entries.push({ tx, side: "expense", movement: -Number(tx.amount || 0), amount: Number(tx.amount || 0), label: "Transfer ke " + accountName(tx.toAccountId) });
-      else if (tx.type === "transfer" && tx.toAccountId === account.id) entries.push({ tx, side: "income", movement: Number(tx.amount || 0), amount: Number(tx.amount || 0), label: "Transfer dari " + accountName(tx.fromAccountId) });
-      else if (tx.type === "investment_reset" && tx.accountId === account.id) {
-        const delta = Number(tx.delta || 0);
-        entries.push({ tx, side: delta < 0 ? "expense" : "income", movement: delta, amount: Math.abs(delta), label: "Penutupan periode · reset ke 0" });
-      }
+  function setRangeFooter(labels,values){for(let i=0;i<3;i++){ $("#rangeSummaryLabel"+(i+1)).textContent=labels[i];$("#rangeSummaryValue"+(i+1)).textContent=values[i];}}
+  function getInvestmentLedgerRows(account){
+    if(!account)return [];
+    const entries=[];
+    data.transactions.forEach(tx=>{
+      const date=recordDate(tx);
+      if(tx.type==="income"&&tx.accountId===account.id)entries.push({tx,date,side:"income",movement:Number(tx.amount||0),amount:Number(tx.amount||0),label:tx.description||"Pemasukan"});
+      else if(tx.type==="expense"&&tx.accountId===account.id)entries.push({tx,date,side:"expense",movement:-Number(tx.amount||0),amount:Number(tx.amount||0),label:tx.description||"Pengeluaran"});
+      else if(tx.type==="transfer"&&tx.fromAccountId===account.id)entries.push({tx,date,side:"expense",movement:-Number(tx.amount||0),amount:Number(tx.amount||0),label:"Transfer ke "+accountName(tx.toAccountId)});
+      else if(tx.type==="transfer"&&tx.toAccountId===account.id)entries.push({tx,date,side:"income",movement:Number(tx.amount||0),amount:Number(tx.amount||0),label:"Transfer dari "+accountName(tx.fromAccountId)});
+      else if(tx.type==="investment_reset"&&tx.accountId===account.id){const delta=Number(tx.delta||0);entries.push({tx,date,side:delta<0?"expense":"income",movement:delta,amount:Math.abs(delta),label:"Penutupan periode · reset ke 0"});}
     });
-    entries.sort((a, b) => (a.tx.date || "").localeCompare(b.tx.date || "") || (a.tx.createdAt || "").localeCompare(b.tx.createdAt || ""));
-    let running = Number(account.openingBalance || 0);
-    const calculated = entries.map(item => { running += item.movement; return { ...item, balance: running }; }).reverse();
-    $("#ledgerCount").textContent = entries.length + " catatan";
-    $("#ledgerRows").innerHTML = calculated.length ? calculated.map(item => {
-      const tx = item.tx, dateTime = formatShortDate(tx.date) + " · " + formatTime(tx.createdAt), id = String(tx.id || "").slice(0, 8);
-      const incomeCell = item.side === "income"
-        ? '<div class="flow-cell income-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>+' + money(item.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
-      const expenseCell = item.side === "expense"
-        ? '<div class="flow-cell expense-cell"><small>' + dateTime + '</small><strong>' + escapeHtml(item.label) + '</strong><b>−' + money(item.amount) + '</b></div>' : '<span class="cell-dash">—</span>';
-      return '<tr><td>' + incomeCell + '</td><td>' + expenseCell + '</td><td class="balance-cell"><strong>' + money(item.balance) + '</strong><small>ID ' + escapeHtml(id) + '</small></td></tr>';
-    }).join("") : '<tr><td colspan="3" class="empty-row">Belum ada transaksi di rekening ini.</td></tr>';
+    entries.sort((a,b)=>a.date.localeCompare(b.date)||(a.tx.createdAt||"").localeCompare(b.tx.createdAt||""));
+    let running=Number(account.openingBalance||0);return entries.map(item=>{running+=item.movement;return {...item,balance:running};});
   }
-  function renderChat() {
+  function renderSummary(){
+    syncDateRangeInputs();const range=getDateRange(),rangeLabel=formatShortDate(range.from)+" – "+formatShortDate(range.to);
+    const resetVivi=$("#resetVivi"),resetLivin=$("#resetLivin");
+    if(isLivinSelected()){
+      const entries=filteredEntries(data.livinEntries),incoming=entries.filter(x=>Number(x.amount||0)>0).reduce((s,x)=>s+Number(x.amount||0),0);
+      const outgoing=entries.filter(x=>Number(x.amount||0)<0).reduce((s,x)=>s+Math.abs(Number(x.amount||0)),0),net=incoming-outgoing;
+      $("#selectedAccountName").textContent="L";$("#selectedAccountBalance").textContent=signedMoney(net);
+      $("#selectedBalanceLabel").textContent="Hasil bersih rentang";$("#periodLabel").textContent=entries.length+" catatan · "+rangeLabel;
+      resetVivi.hidden=true;resetLivin.hidden=false;resetLivin.disabled=!(data.livinEntries||[]).length;
+      setRangeFooter(["MASUK","KELUAR","BERSIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);return;
+    }
+    resetLivin.hidden=true;
+    if(isViviSelected()){
+      const entries=filteredEntries(data.viviEntries),input=entries.reduce((s,x)=>s+Number(x.inputAmount||0),0);
+      const m=entries.reduce((s,x)=>s+Number(x.mandiriAmount||0),0),v=entries.reduce((s,x)=>s+Number(x.viviAmount||0),0);
+      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+" · V "+signedMoney(v);
+      $("#selectedBalanceLabel").textContent="Total hasil rentang";$("#periodLabel").textContent=entries.length+" hitungan · "+rangeLabel;
+      resetVivi.hidden=false;resetVivi.disabled=!(data.viviEntries||[]).length;
+      setRangeFooter(["INPUT","MANDIRI","V"],[signedMoney(input),signedMoney(m),signedMoney(v)]);return;
+    }
+    resetVivi.hidden=true;const account=selectedAccount();if(!account)return;
+    const entries=getInvestmentLedgerRows(account).filter(x=>inSelectedDateRange(x.date));
+    const incoming=entries.filter(x=>x.side==="income").reduce((s,x)=>s+x.amount,0),outgoing=entries.filter(x=>x.side==="expense").reduce((s,x)=>s+x.amount,0),net=incoming-outgoing;
+    $("#selectedAccountName").textContent="IN";$("#selectedAccountBalance").textContent=signedMoney(net);
+    $("#selectedBalanceLabel").textContent="Hasil bersih rentang";$("#periodLabel").textContent=entries.length+" transaksi · "+rangeLabel;
+    setRangeFooter(["MASUK","KELUAR","BERSIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);
+  }
+  function renderLivinLedger(){
+    const entries=filteredEntries(data.livinEntries);$("#ledgerTable").classList.add("livin-table");
+    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL / JAM</th><th scope="col">CATATAN</th></tr>';
+    $("#ledgerCount").textContent=entries.length+" catatan dalam rentang";
+    $("#ledgerRows").innerHTML=entries.length?'<tr><td colspan="2"><div class="livin-entry-grid">'+entries.map(item=>
+      '<article class="livin-entry '+(Number(item.amount||0)>=0?"is-positive":"is-negative")+'"><small>'+formatShortDate(recordDate(item))+' · '+formatTime(item.createdAt)+
+      '</small><strong>'+signedMoney(item.amount)+'</strong></article>').join("")+'</div></td></tr>':
+      '<tr><td colspan="2" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
+  }
+  function renderViviLedger(){
+    const all=[...(data.viviEntries||[])].sort((a,b)=>recordDate(a).localeCompare(recordDate(b))||(a.createdAt||"").localeCompare(b.createdAt||""));
+    let m=0,v=0;const rows=all.map(item=>{m+=Number(item.mandiriAmount||0);v+=Number(item.viviAmount||0);return {item,m,v};})
+      .filter(x=>inSelectedDateRange(recordDate(x.item))).reverse();
+    $("#ledgerTable").classList.remove("livin-table");
+    $("#ledgerHead").innerHTML='<tr><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
+    $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang";
+    $("#ledgerRows").innerHTML=rows.length?rows.map(({item,m,v})=>{
+      const stamp=formatShortDate(recordDate(item))+" · "+formatTime(item.createdAt);
+      return '<tr><td><div class="flow-cell"><small>'+stamp+'</small><strong>Input</strong><b>'+signedMoney(item.inputAmount)+'</b></div></td>'+
+        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.mandiriAmount)+'</b><small>Total: '+money(m)+'</small></div></td>'+
+        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.viviAmount)+'</b><small>Total: '+money(v)+'</small></div></td></tr>';
+    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
+  }
+  function renderLedger(){
+    if(isLivinSelected()){renderLivinLedger();return;}if(isViviSelected()){renderViviLedger();return;}
+    $("#ledgerTable").classList.remove("livin-table");const account=selectedAccount();
+    if(!account){$("#ledgerRows").innerHTML='<tr><td class="empty-row">Pilih bagian pencatatan.</td></tr>';return;}
+    const entries=getInvestmentLedgerRows(account).filter(x=>inSelectedDateRange(x.date)).reverse();
+    $("#ledgerHead").innerHTML='<tr><th scope="col">PEMASUKAN</th><th scope="col">PENGELUARAN</th><th scope="col">SALDO BERJALAN</th></tr>';
+    $("#ledgerCount").textContent=entries.length+" transaksi dalam rentang";
+    $("#ledgerRows").innerHTML=entries.length?entries.map(item=>{
+      const tx=item.tx,stamp=formatShortDate(item.date)+" · "+formatTime(tx.createdAt),id=String(tx.id||"").slice(0,8);
+      const inc=item.side==="income"?'<div class="flow-cell income-cell"><small>'+stamp+'</small><strong>'+escapeHtml(item.label)+'</strong><b>+'+money(item.amount)+'</b></div>':'<span class="cell-dash">—</span>';
+      const exp=item.side==="expense"?'<div class="flow-cell expense-cell"><small>'+stamp+'</small><strong>'+escapeHtml(item.label)+'</strong><b>−'+money(item.amount)+'</b></div>':'<span class="cell-dash">—</span>';
+      return '<tr><td>'+inc+'</td><td>'+exp+'</td><td class="balance-cell"><strong>'+money(item.balance)+'</strong><small>ID '+escapeHtml(id)+'</small></td></tr>';
+    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada transaksi IN pada rentang tanggal ini.</td></tr>';
+  }
+    function renderChat() {
     $("#chatMessages").innerHTML = (data.chatLog || []).map(item =>
       '<div class="chat-row ' + (item.role === "user" ? "user" : "assistant") + '"><div class="chat-bubble">' +
       escapeHtml(item.text).replace(/\n/g, "<br>") + '<small>' +
@@ -572,44 +518,24 @@
     data.chatLog.push({ role, text: String(text), at: new Date().toISOString() });
     if (data.chatLog.length > 100) data.chatLog = data.chatLog.slice(-100);
   }
-  function renderAll() { renderAccountTabs(); renderBankSummary(); renderInvestHistory(); renderSummary(); renderLedger(); renderChat(); renderScheduleStatus(); }
+  function renderAll() { renderAccountTabs(); renderInvestHistory(); renderSummary(); renderLedger(); renderChat(); renderScheduleStatus(); }
   function buildHelpText() {
     return [
-      "Contoh perintah:",
-      "bc +220  → pemasukan Rp220.000 ke BCA",
-      "br -240  → pengeluaran Rp240.000 dari BRI",
-      "in +220  → pemasukan Rp220.000 ke IN",
-      "01/12 V +340  → catat hitungan V pada 1 Desember tahun berjalan.",
-      "01/12/2026 L +200-500  → catat dua nilai L pada tanggal lengkap tersebut.",
-      "Tanggal di depan perintah berlaku untuk seluruh nominal dalam pesan itu.",
-      "bc +200-100-50  → tiga transaksi dicatat berurutan",
-      "V +340 untuk menghitung Mandiri +455 dan V +230. Ketik V saja untuk memilih mode.",
-      "Rumus V: nominal × 69; Mandiri = 3% hasil dikurangi 250 (dibulatkan ke atas ke kelipatan 5); V = 1% hasil (dibulatkan ke bawah ke kelipatan 5).",
-      "Reset V hanya menghapus catatan hitungan V; rekening bank tidak berubah.",
-      "L +200+500-800 untuk menyimpan catatan. Ketik L saja untuk memilih mode.",
-      "Setiap angka L disimpan berdampingan; footer menjumlahkan rentang tanggal yang dipilih.",
-      "Filter kalender L memakai tanggal awal dan akhir. Reset L hanya menghapus catatan L.",
-      "bc in -500  → pindahkan Rp500.000 dari BCA ke IN",
-      "bc in +500  → pindahkan Rp500.000 dari IN ke BCA",
-      "br in -500  → pindahkan Rp500.000 dari BRI ke IN",
-      "br bc -500  → pindahkan Rp500.000 dari BRI ke BCA",
-      "bc br +500  → pindahkan Rp500.000 dari BRI ke BCA",
-      "Format dua rekening: minus = rekening pertama mengirim; plus = rekening kedua mengirim.",
-      "pemasukan Gaji BCA +220",
-      "pengeluaran Makan BRI -50",
-      "transfer BCA ke BRI 300",
-      "saldo BCA  |  saldo awal BCA 2500  |  laporan  |  arsip",
-      "rekening tambah Jago bank 0",
-      "rekening ubah BCA Pribadi menjadi BCA Utama",
-      "koreksi transaksi terakhir nominal 250",
-      "koreksi transaksi [ID] keterangan Belanja",
-      "koreksi transaksi [ID] rekening BRI",
-      "koreksi transaksi [ID] tanggal 2026-12-08",
-      "hapus transaksi terakhir",
+      "Bagian pencatatan: IN, V, dan L.",
+      "IN +220 atau +220 saat tab IN dipilih — catat pemasukan Rp220.000.",
+      "IN -50 — catat pengeluaran Rp50.000.",
+      "V +340 — hitung dan simpan hasil Mandiri serta V.",
+      "L +200-500+100 — simpan setiap angka sebagai catatan terpisah.",
+      "Tanggal lampau: 01/12 IN +220, 01/12 V +340, atau 01/12 L +200-500.",
+      "Format tanggal di awal pesan: DD/MM atau DD/MM/YYYY.",
+      "Filter DARI dan SAMPAI berlaku untuk IN, V, L, dan arsip IN.",
+      "Koreksi IN: koreksi transaksi terakhir nominal 250 atau keterangan Belanja.",
+      "Ubah tanggal IN: koreksi transaksi [ID] tanggal 2026-12-01.",
+      "Hapus IN: hapus transaksi terakhir.",
       "Nominal 220 berarti Rp220.000. Format 220.000 juga berarti Rp220.000."
     ].join("\n");
   }
-  function transactionDescription(text, accountMentions, type) {
+    function transactionDescription(text, accountMentions, type) {
     let label = String(text || "").replace(/^(pemasukan|pemasuka|pemasukkan|pengeluaran|keluar|income|expense|masuk|belanja|bayar)\s*/i, "");
     label = label.replace(/\b(rek|rekening|via|dari|ke|untuk)\b/gi, " ");
     accountMentions.forEach(item => {
@@ -659,72 +585,6 @@
       await persist(); renderAll();
       return "Mode V dipilih. Ketik +340 untuk menghitung.";
     }
-    if (/^(saldo awal|koreksi saldo awal)\s+/.test(normalized)) {
-      if (signedAmount === null || signedAmount < 0) return "Format saldo awal: saldo awal BCA 2500 (berarti Rp2.500.000).";
-      const mentions = findAccountMentions(textWithoutAmount);
-      if (!mentions.length) return "Rekening tidak ditemukan. Contoh: saldo awal BCA 2500";
-      const account = mentions[0].account;
-      account.openingBalance = Math.abs(signedAmount);
-      if (account.type === "investment") account.periodOpeningBalance = accountBalance(account.id);
-      await persist(); renderAll();
-      return "Saldo awal " + displayAccountName(account) + " diatur menjadi " + money(account.openingBalance) + ".";
-    }
-    if (/^(saldo|cek saldo|daftar rekening)(\s|$)|^rekening\s*$/.test(normalized)) {
-      const mentions = findAccountMentions(textWithoutAmount);
-      if (mentions.length) return displayAccountName(mentions[0].account) + ": " + money(accountBalance(mentions[0].account.id));
-      return "Saldo rekening:\n" + data.accounts.map(account => displayAccountName(account) + ": " + money(accountBalance(account.id))).join("\n") +
-        "\nTOTAL: " + money(data.accounts.reduce((sum, account) => sum + accountBalance(account.id), 0));
-    }
-    if (/^(laporan|ringkasan|rekap)(\s|$)/.test(normalized)) {
-      const month = currentMonth(), rows = data.transactions.filter(tx => tx.date && tx.date.startsWith(month));
-      const inc = rows.filter(tx => tx.type === "income").reduce((sum, tx) => sum + tx.amount, 0);
-      const exp = rows.filter(tx => tx.type === "expense").reduce((sum, tx) => sum + tx.amount, 0);
-      return "Laporan " + month + "\nPemasukan: " + money(inc) + "\nPengeluaran: " + money(exp) +
-        "\nSelisih: " + money(inc - exp) + "\nSaldo semua rekening: " + money(data.accounts.reduce((sum, account) => sum + accountBalance(account.id), 0));
-    }
-    if (/^(arsip|laporan lama|riwayat pembukuan)$/.test(normalized)) {
-      const snapshots = [...(data.bookkeeping?.snapshots || [])].sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor)).slice(0, 10);
-      return snapshots.length ? "Arsip pembukuan:\n" + snapshots.map(item => formatDate(item.date) + " · saldo " + money(item.totalBalance)).join("\n") :
-        "Belum ada arsip. Penutupan berikutnya Senin atau Kamis pukul 23.30 WIB.";
-    }
-
-    const accountAdd = raw.match(/^rekening\s+(?:tambah|buat|baru)\s+(.+)$/i);
-    if (accountAdd) {
-      let tail = accountAdd[1].trim(), opening = 0;
-      const addAmount = tail.match(/([+-]?\d[\d.,]*)\s*$/);
-      if (addAmount) { opening = parseCommandAmount(addAmount[1]); tail = tail.slice(0, addAmount.index).trim(); }
-      const typeMatch = tail.match(/\s+(bank|tunai|cash|ewallet|e-wallet|dompet|tabungan|savings|invest|investment|investasi)$/i);
-      let type = "other";
-      if (typeMatch) {
-        const typeWord = normalizeText(typeMatch[1]);
-        type = ["invest", "investment", "investasi"].includes(typeWord) ? "investment" : typeWord === "bank" ? "bank" :
-          ["tunai", "cash", "dompet"].includes(typeWord) ? "cash" : ["ewallet", "e-wallet"].includes(typeWord) ? "ewallet" :
-          ["tabungan", "savings"].includes(typeWord) ? "savings" : "other";
-        tail = tail.slice(0, typeMatch.index).trim();
-      }
-      const name = tail.trim();
-      if (!name) return "Nama rekening belum disebut. Contoh: rekening tambah Jago bank 0";
-      if (data.accounts.some(account => normalizeText(account.name) === normalizeText(name))) return "Rekening " + name + " sudah ada.";
-      const account = { id: makeId(), name, type, openingBalance: Math.max(0, Number(opening || 0)), createdAt: new Date().toISOString() };
-      if (type === "investment") { account.periodStartAt = new Date().toISOString(); account.periodOpeningBalance = account.openingBalance; account.periodNumber = 1; }
-      data.accounts.push(account);
-      data.ui.selectedAccountId = account.id;
-      await persist(); renderAll();
-      return "Rekening " + name + " dibuat dan dipilih.";
-    }
-    if (/^rekening\s+ubah\s+/.test(normalized)) {
-      const body = textWithoutAmount.replace(/^rekening\s+ubah\s+/i, "");
-      const rename = body.match(/^(.+?)\s+(?:menjadi|jadi|nama)\s+(.+)$/i);
-      if (!rename) return "Format: rekening ubah BCA Pribadi menjadi BCA Utama";
-      const oldName = normalizeText(rename[1]), nextName = rename[2].trim();
-      const account = data.accounts.find(row => normalizeText(row.name) === oldName || accountAliases(row).includes(oldName));
-      if (!account) return "Rekening lama tidak ditemukan.";
-      if (data.accounts.some(row => row.id !== account.id && normalizeText(row.name) === normalizeText(nextName))) return "Nama rekening baru sudah dipakai.";
-      const previous = account.name; account.name = nextName;
-      await persist(); renderAll();
-      return "Nama rekening " + previous + " diubah menjadi " + nextName + ".";
-    }
-
     const dateCorrection = raw.match(/^(?:koreksi|ubah|edit)\s+transaksi\s+(.+?)\s+tanggal\s+(\d{4}-\d{2}-\d{2})$/i);
     if (dateCorrection) {
       const [dateYear, dateMonth, dateDay] = dateCorrection[2].split("-").map(Number);
@@ -738,8 +598,8 @@
     }
     if (/^(koreksi|ubah|edit)\s+transaksi\s+/.test(normalized)) {
       const tail = lowerWithoutAmount.replace(/^(koreksi|ubah|edit)\s+transaksi\s+/, "");
-      const parts = tail.match(/^(.+?)\s+(nominal|keterangan|rekening)\s*(.*)$/);
-      if (!parts) return "Format koreksi: koreksi transaksi terakhir nominal 250, keterangan Belanja, atau rekening BRI.";
+      const parts = tail.match(/^(.+?)\s+(nominal|keterangan)\s*(.*)$/);
+      if (!parts) return "Format: koreksi transaksi terakhir nominal 250 atau keterangan Belanja.";
       const target = findTransaction(parts[1].trim());
       if (!target) return "Transaksi tidak ditemukan. Gunakan ID singkat yang tampil di kolom saldo.";
       const field = parts[2], value = parts[3].trim();
@@ -752,11 +612,6 @@
         if (!value) return "Keterangan baru belum disebut.";
         target.description = textWithoutAmount.replace(/^.*?\s+keterangan\s+/i, "").trim();
         result = "Keterangan transaksi diperbarui.";
-      } else if (field === "rekening") {
-        const mentions = findAccountMentions(value);
-        if (!mentions.length) return "Rekening baru tidak ditemukan.";
-        target.accountId = mentions[0].account.id;
-        result = "Transaksi dipindahkan ke rekening " + displayAccountName(mentions[0].account) + ".";
       }
       target.updatedAt = new Date().toISOString();
       await persist(); renderAll();
@@ -770,66 +625,6 @@
       await persist(); renderAll();
       return "Transaksi " + target.id.slice(0, 8) + " (" + target.description + ") dihapus.";
     }
-    if (/^transfer\s+/.test(normalized)) {
-      if (signedAmount === null || signedAmount === 0) return "Format transfer: transfer BCA ke BRI 300";
-      const mentions = findAccountMentions(textWithoutAmount);
-      if (mentions.length < 2 || mentions[0].account.id === mentions[1].account.id) return "Sebutkan dua rekening berbeda. Contoh: transfer BCA ke BRI 300";
-      const from = mentions[0].account, to = mentions[1].account, amount = Math.abs(signedAmount);
-      const available = accountBalance(from.id);
-      if (available < amount) return "Saldo " + displayAccountName(from) + " tidak cukup untuk transfer " + money(amount) + ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
-      const timestamp = new Date(commandTimestamp(dateOverride));
-      data.transactions.push({
-        id: makeId(), type: "transfer", description: "Transfer " + displayAccountName(from) + " ke " + displayAccountName(to),
-        amount, date: jakartaDateKey(timestamp), fromAccountId: from.id, toAccountId: to.id,
-        createdAt: timestamp.toISOString(), note: "Transfer internal; tidak dihitung sebagai pemasukan atau pengeluaran baru."
-      });
-      await persist(); renderAll();
-      return "Transfer " + money(amount) + " dari " + displayAccountName(from) + " ke " + displayAccountName(to) + " dicatat. Saldo " + displayAccountName(from) + ": " + money(accountBalance(from.id)) + "; saldo " + displayAccountName(to) + ": " + money(accountBalance(to.id)) + "." + dateNote;
-    }
-
-    const pairSequence = parseSignedAmountSequence(raw);
-    const pairText = stripSignedAmountSequence(raw, pairSequence);
-    const pairMentions = findAccountMentions(pairText);
-    if (pairMentions.length >= 2 && pairSequence.length) {
-      const first = pairMentions[0].account;
-      const second = pairMentions[1].account;
-      if (first.id === second.id) return "Pilih dua rekening yang berbeda.";
-      const simulated = new Map([[first.id, accountBalance(first.id)], [second.id, accountBalance(second.id)]]);
-      const planned = [];
-      for (const item of pairSequence) {
-        const from = item.amount < 0 ? first : second;
-        const to = item.amount < 0 ? second : first;
-        const amount = Math.abs(item.amount);
-        const available = simulated.has(from.id) ? simulated.get(from.id) : accountBalance(from.id);
-        if (available < amount) {
-          return "Saldo " + displayAccountName(from) + " tidak cukup untuk memindahkan " + money(amount) +
-            ". Saldo tersedia: " + money(available) + ". Tidak ada transaksi yang dicatat.";
-        }
-        simulated.set(from.id, available - amount);
-        simulated.set(to.id, (simulated.has(to.id) ? simulated.get(to.id) : accountBalance(to.id)) + amount);
-        planned.push({ from, to, amount });
-      }
-      const baseTime = commandTimestamp(dateOverride);
-      const created = planned.map((item, index) => {
-        const timestamp = new Date(baseTime + index);
-        const tx = {
-          id: makeId(), type: "transfer",
-          description: "Pindah dana " + displayAccountName(item.from) + " → " + displayAccountName(item.to),
-          amount: item.amount, date: jakartaDateKey(timestamp),
-          fromAccountId: item.from.id, toAccountId: item.to.id,
-          createdAt: timestamp.toISOString(), note: "Transfer internal; bukan pemasukan atau pengeluaran baru."
-        };
-        data.transactions.push(tx);
-        return tx;
-      });
-      await persist(); renderAll();
-      const total = planned.reduce((sum, item) => sum + item.amount, 0);
-      const directionList = [...new Set(planned.map(item => displayAccountName(item.from) + " → " + displayAccountName(item.to)))].join("; ");
-      return created.length + " perpindahan dana dicatat: " + directionList +
-        ". Total dipindahkan: " + money(total) + ". Saldo " + displayAccountName(first) + ": " + money(accountBalance(first.id)) +
-        "; saldo " + displayAccountName(second) + ": " + money(accountBalance(second.id)) + "." + dateNote;
-    }
-
     const sequence = parseSignedAmountSequence(raw);
     const sequenceLabel = stripSignedAmountSequence(raw, sequence);
     const explicitVivi = /^(?:vivi|v)$/i.test(sequenceLabel);
@@ -872,13 +667,14 @@
       await persist(); renderAll();
       return created.map(item => "Input " + signedMoney(item.inputAmount) +
         " → Mandiri " + signedMoney(item.mandiriAmount) + " · V " + signedMoney(item.viviAmount)).join("\n") +
-        "\n" + created.length + " hitungan disimpan di catatan V. Rekening bank tidak berubah." + dateNote;
+        "\n" + created.length + " hitungan disimpan di catatan V. Data IN tidak berubah." + dateNote;
     }
     if (!sequence.length) return "Perintah belum dikenali. Gunakan contoh bc +200-100 atau ketik bantuan.";
-    const mentions = findAccountMentions(stripSignedAmountSequence(raw, sequence));
+    const descriptionText = stripSignedAmountSequence(raw, sequence);
+    if (/\b(bca|bri|bc|br)\b/i.test(descriptionText)) return "Bagian BCA dan BRI sudah tidak aktif. Gunakan IN, V, atau L.";
+    const mentions = findAccountMentions(descriptionText);
     const account = mentions.length ? mentions[0].account : selectedAccount();
     if (!account) return "Pilih rekening terlebih dahulu.";
-    const descriptionText = stripSignedAmountSequence(raw, sequence);
     const descriptionMentions = findAccountMentions(descriptionText);
     const description = transactionDescription(descriptionText, descriptionMentions, "income");
     const baseTime = commandTimestamp(dateOverride);
@@ -912,7 +708,7 @@
 
   function exportData() {
     const backup = { app: "E-Money", schemaVersion: 4, exportedAt: new Date().toISOString(), data: {
-      accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], livinEntries: data.livinEntries || [], chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
+      accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], livinEntries: data.livinEntries || [], archivedData: data.archivedData || {}, chatLog: data.chatLog || [], ui: data.ui || {}, bookkeeping: data.bookkeeping || { snapshots: [] }
     } };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob), link = document.createElement("a");
@@ -959,34 +755,34 @@
     });
     $("#resetVivi").addEventListener("click", async () => {
       if (!(data.viviEntries || []).length) return;
-      if (!window.confirm("Reset semua catatan V? Rekening bank dan transaksi lain tidak berubah.")) return;
+      if (!window.confirm("Reset semua catatan V? Data IN dan L tidak berubah.")) return;
       data.viviEntries = [];
       await persist();
       renderAll();
-      toast("Catatan V sudah direset. Rekening bank tidak berubah.");
+      toast("Catatan V sudah direset. Data IN tidak berubah.");
     });
     $("#resetLivin").addEventListener("click", async () => {
       if (!(data.livinEntries || []).length) return;
-      if (!window.confirm("Reset semua catatan L? Data rekening dan catatan V tidak berubah.")) return;
+      if (!window.confirm("Reset semua catatan L? Data IN dan V tidak berubah.")) return;
       data.livinEntries = [];
       await persist();
       renderAll();
       toast("Semua catatan L sudah direset.");
     });
-    $("#livinDateFrom").addEventListener("change", async event => {
-      data.ui.livinDateFrom = event.target.value || defaultLivinFromDate();
-      if (data.ui.livinDateTo < data.ui.livinDateFrom) data.ui.livinDateTo = data.ui.livinDateFrom;
+    $("#rangeDateFrom").addEventListener("change", async event => {
+      data.ui.rangeDateFrom = event.target.value || defaultRangeFromDate();
+      if (data.ui.rangeDateTo < data.ui.rangeDateFrom) data.ui.rangeDateTo = data.ui.rangeDateFrom;
       await persist(); renderAll();
     });
-    $("#livinDateTo").addEventListener("change", async event => {
-      data.ui.livinDateTo = event.target.value || today();
-      if (data.ui.livinDateTo < data.ui.livinDateFrom) data.ui.livinDateFrom = data.ui.livinDateTo;
+    $("#rangeDateTo").addEventListener("change", async event => {
+      data.ui.rangeDateTo = event.target.value || defaultRangeToDate();
+      if (data.ui.rangeDateFrom > data.ui.rangeDateTo) data.ui.rangeDateFrom = data.ui.rangeDateTo;
       await persist(); renderAll();
     });
-    $("#chatForm").addEventListener("submit", event => { event.preventDefault(); submitChat($("#chatInput").value); });
+        $("#chatForm").addEventListener("submit", event => { event.preventDefault(); submitChat($("#chatInput").value); });
     $("#clearChat").addEventListener("click", async () => {
       data.chatLog = [];
-      saveChatMessage("assistant", "Riwayat chat dibersihkan. Catatan transaksi dan saldo tetap tersimpan.");
+      saveChatMessage("assistant", "Riwayat input dibersihkan. Catatan IN, V, dan L tetap tersimpan.");
       await persist(); renderChat();
     });
     $("#exportBackup").addEventListener("click", () => { exportData(); toast("Backup JSON dibuat."); });
@@ -1026,30 +822,12 @@
       if (!data) data = structuredClone(DEFAULT_DATA);
       data.accounts ||= structuredClone(DEFAULT_DATA.accounts);
       data.transactions ||= []; data.chatLog ||= []; data.viviEntries ||= []; data.livinEntries ||= [];
-      data.ui ||= { selectedAccountId: "acc_bca" };
+      data.ui ||= { selectedAccountId: "acc_invest" };
       data.bookkeeping ||= { lastCheckedAt: new Date().toISOString(), snapshots: [] };
       data.bookkeeping.snapshots ||= [];
-      if (data.accounts.length === 1 && data.accounts[0].name === "Tunai" && !data.transactions.length && !data.accounts[0].openingBalance) {
-        data.accounts[0].name = "BCA Pribadi"; data.accounts[0].type = "bank"; data.accounts[0].id = "acc_bca";
-      }
-      const ensureAccount = (id, name, type) => {
-        if (!data.accounts.some(account => account.id === id || normalizeText(account.name) === normalizeText(name))) {
-          const createdAt = new Date().toISOString();
-          const account = { id, name, type, openingBalance: 0, createdAt };
-          if (type === "investment") { account.periodStartAt = createdAt; account.periodOpeningBalance = 0; account.periodNumber = 1; }
-          data.accounts.push(account);
-        }
-      };
-      if (data.accounts.some(account => account.id === "acc_bca")) {
-        ensureAccount("acc_bri", "BRI", "bank"); ensureAccount("acc_invest", "Invest", "investment");
-      }
-      data.accounts.forEach(account => {
-        if (account.type === "investment" && !account.periodStartAt) {
-          account.periodStartAt = account.createdAt || new Date().toISOString();
-          account.periodOpeningBalance = Number(account.openingBalance || 0); account.periodNumber = account.periodNumber || 1;
-        }
-      });
-      cleanOldPiutangData();
+      cleanLegacyBorrowingData();
+      migrateToRecordingOnly();
+      getDateRange();
       await persist();
       await processBookkeepingSchedule();
       await initializeInvestmentResetModel();
@@ -1057,7 +835,7 @@
       bindEvents();
       renderAll();
       if (!data.chatLog.length) {
-        saveChatMessage("assistant", "Pilih BCA, BRI, atau IN untuk melihat laporan. Gunakan V untuk hitungan dan L untuk catatan.");
+        saveChatMessage("assistant", "Pilih IN, V, atau L. Atur rentang tanggal untuk melihat catatan. Awali perintah dengan tanggal seperti 01/12 V +340 untuk mencatat tanggal lampau.");
         await persist(); renderChat();
       }
       window.setInterval(() => processBookkeepingSchedule().catch(error => console.error(error)), 30000);
