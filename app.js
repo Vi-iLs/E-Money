@@ -174,7 +174,20 @@
     return (entries||[]).filter(item=>inSelectedDateRange(recordDate(item)))
       .sort((a,b)=>recordDate(a).localeCompare(recordDate(b))||(a.createdAt||"").localeCompare(b.createdAt||""));
   }
-  
+  function groupEntriesByDate(entries, dateOf) {
+    const groups = [];
+    for (const item of entries || []) {
+      const date = dateOf(item);
+      let group = groups[groups.length - 1];
+      if (!group || group.date !== date) {
+        group = { date, items: [] };
+        groups.push(group);
+      }
+      group.items.push(item);
+    }
+    return groups;
+  }
+
   function renderAccountTabs() {
     const accounts = data.accounts.map(account =>
       '<button class="account-tab ' + (account.id === data.ui.selectedAccountId ? "active" : "") + '" data-account="' + escapeHtml(account.id) + '">' +
@@ -231,44 +244,58 @@
     setRangeFooter(["MASUK","KELUAR","SELISIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);
   }
   function renderLivinLedger(){
-    const entries=filteredEntries(data.livinEntries);$("#ledgerTable").classList.add("livin-table");
-    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL / JAM</th><th scope="col">CATATAN</th></tr>';
-    $("#ledgerCount").textContent=entries.length+" catatan dalam rentang";
-    $("#ledgerRows").innerHTML=entries.length?'<tr><td colspan="2"><div class="livin-entry-grid">'+entries.map(item=>
-      '<article class="livin-entry '+(Number(item.amount||0)>=0?"is-positive":"is-negative")+'"><small>'+formatShortDate(recordDate(item))+' · '+formatTime(item.createdAt)+
-      '</small><strong>'+signedMoney(item.amount)+'</strong></article>').join("")+'</div></td></tr>':
-      '<tr><td colspan="2" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
+    const entries=filteredEntries(data.livinEntries);
+    const groups=groupEntriesByDate(entries,recordDate);
+    $("#ledgerTable").classList.add("livin-table");
+    $("#ledgerTable").classList.remove("vivi-table");
+    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">JAM</th><th scope="col">NOMINAL</th></tr>';
+    $("#ledgerCount").textContent=entries.length+" catatan dalam rentang · "+groups.length+" hari";
+    $("#ledgerRows").innerHTML=entries.length?groups.map(group=>group.items.map((item,index)=>{
+      const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+      const amount=Number(item.amount||0);
+      const amountClass=amount>=0?"income-cell":"expense-cell";
+      return '<tr>'+dateCell+
+        '<td class="ledger-time-cell">'+formatTime(item.createdAt)+'</td>'+
+        '<td class="amount-cell '+amountClass+'"><b>'+(amount>=0?"+":"−")+money(Math.abs(amount))+'</b></td></tr>';
+    }).join("")).join("") :
+      '<tr><td colspan="3" class="empty-row">Tidak ada catatan L pada rentang tanggal ini.</td></tr>';
   }
   function renderViviLedger(){
     const all=[...(data.viviEntries||[])].sort((a,b)=>recordDate(a).localeCompare(recordDate(b))||(a.createdAt||"").localeCompare(b.createdAt||""));
     let m=0,v=0;const rows=all.map(item=>{m+=Number(item.mandiriAmount||0);v+=Number(item.viviAmount||0);return {item,m,v};})
       .filter(x=>inSelectedDateRange(recordDate(x.item))).reverse();
+    const groups=groupEntriesByDate(rows,row=>recordDate(row.item));
     $("#ledgerTable").classList.remove("livin-table");
-    $("#ledgerHead").innerHTML='<tr><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
-    $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang";
-    $("#ledgerRows").innerHTML=rows.length?rows.map(({item,m,v})=>{
-      const stamp=formatShortDate(recordDate(item))+" · "+formatTime(item.createdAt);
-      return '<tr><td><div class="flow-cell"><small>'+stamp+'</small><strong>Input</strong><b>'+signedMoney(item.inputAmount)+'</b></div></td>'+
-        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.mandiriAmount)+'</b><small>Total: '+money(m)+'</small></div></td>'+
-        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.viviAmount)+'</b><small>Total: '+money(v)+'</small></div></td></tr>';
-    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
+    $("#ledgerTable").classList.add("vivi-table");
+    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">INPUT</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
+    $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang · "+groups.length+" hari";
+    $("#ledgerRows").innerHTML=rows.length?groups.map(group=>group.items.map((row,index)=>{
+      const item=row.item;
+      const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+      return '<tr>'+dateCell+
+        '<td><div class="flow-cell"><small>'+formatTime(item.createdAt)+'</small><b>'+signedMoney(item.inputAmount)+'</b></div></td>'+
+        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.mandiriAmount)+'</b><small>Total: '+money(row.m)+'</small></div></td>'+
+        '<td><div class="flow-cell income-cell"><b>'+signedMoney(item.viviAmount)+'</b><small>Total: '+money(row.v)+'</small></div></td></tr>';
+    }).join("")).join(""):'<tr><td colspan="4" class="empty-row">Tidak ada data V pada rentang tanggal ini.</td></tr>';
   }
   function renderLedger(){
     if(isLivinSelected()){renderLivinLedger();return;}
     if(isViviSelected()){renderViviLedger();return;}
-    $("#ledgerTable").classList.remove("livin-table");
+    $("#ledgerTable").classList.remove("livin-table","vivi-table");
     const account=selectedAccount();
     if(!account){$("#ledgerRows").innerHTML='<tr><td class="empty-row">Pilih bagian pencatatan.</td></tr>';return;}
     const entries=getInvestmentLedgerRows(account).filter(item=>inSelectedDateRange(item.date)).reverse();
-    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL / JAM</th><th scope="col">JENIS / KETERANGAN</th><th scope="col">NOMINAL</th></tr>';
-    $("#ledgerCount").textContent=entries.length+" catatan dalam rentang";
-    $("#ledgerRows").innerHTML=entries.length?entries.map(item=>{
-      const tx=item.tx,stamp=formatShortDate(item.date)+" · "+formatTime(tx.createdAt),id=String(tx.id||"").slice(0,8);
+    const groups=groupEntriesByDate(entries,item=>item.date);
+    $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">JENIS / KETERANGAN</th><th scope="col">NOMINAL</th></tr>';
+    $("#ledgerCount").textContent=entries.length+" catatan dalam rentang · "+groups.length+" hari";
+    $("#ledgerRows").innerHTML=entries.length?groups.map(group=>group.items.map((item,index)=>{
+      const tx=item.tx,id=String(tx.id||"").slice(0,8);
       const incoming=item.side==="income",amountClass=incoming?"income-cell":"expense-cell";
-      return '<tr><td><div class="flow-cell"><small>'+stamp+'</small></div></td>'+
-        '<td><div class="flow-cell '+amountClass+'"><strong>'+escapeHtml(item.label)+'</strong></div></td>'+
-        '<td class="amount-cell"><div class="flow-cell '+amountClass+'"><b>'+(incoming?"+":"−")+money(item.amount)+'</b><small>ID '+escapeHtml(id)+'</small></div></td></tr>';
-    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
+      const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><span>'+formatShortDate(group.date)+'</span></td>':"";
+      return '<tr>'+dateCell+
+        '<td><div class="flow-cell"><small class="entry-time">'+formatTime(tx.createdAt)+'</small><strong class="'+amountClass+'">'+escapeHtml(item.label)+'</strong></div></td>'+
+        '<td class="amount-cell '+amountClass+'"><b>'+(incoming?"+":"−")+money(item.amount)+'</b><small>ID '+escapeHtml(id)+'</small></td></tr>';
+    }).join("")).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
   }
     function renderChat() {
     const stored = data.chatLog || [];
