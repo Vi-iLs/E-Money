@@ -1,11 +1,11 @@
 {
-  "name": "E-Money — Catatan Keuangan",
+  "name": "E-Money — Pencatat",
   "short_name": "E-Money",
-  "description": "Ringkasan rekening, neraca transaksi, dan chat pencatatan keuangan.",
+  "description": "Pencatatan IN, V, dan L dengan filter rentang tanggal.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#101714",
-  "theme_color": "#111a17"
+  "background_color": "#000000",
+  "theme_color": "#000000"
 }
