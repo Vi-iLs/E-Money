@@ -396,3 +396,71 @@ html.keyboard-open .app-header{display:none}
   .livin-entry-grid{gap:3px}
   .livin-entry{padding:5px}
 }
+
+
+/* Monochrome black theme: remove the green cast across all surfaces and accents. */
+:root{
+  --bg:#000000;
+  --panel:#050505;
+  --panel-2:#0b0b0b;
+  --panel-3:#000000;
+  --line:#242424;
+  --line-soft:#191919;
+  --ink:#f2f2f2;
+  --muted:#969696;
+  --green:#d0d0d0;
+  --green-soft:#171717;
+  --red:#c0c0c0;
+  --red-soft:#1a1a1a;
+  --shadow:0 4px 16px rgba(0,0,0,.5);
+}
+html,body,body,.app-shell{background:#000000;color:#f2f2f2}
+.panel,.left-sidebar,.ledger-panel,.chat-panel{background:#050505;border-color:#222}
+.app-header,.chat-header,.chat-compose-area{background:#000;border-color:#222}
+.brand-mark,.assistant-avatar{background:#202020;color:#fff}
+.brand small,.today-label,.period-label,.selected-balance span,.chat-title span,
+.ledger-count-row span,.flow-cell small,.balance-cell small,.ledger-note,
+.chat-hint,.livin-filter label span,.livin-entry small,.livin-total-footer span{color:#929292}
+.eyebrow,.schedule-title{color:#bdbdbd}
+.account-tab{color:#bcbcbc}
+.account-tab:hover{background:#171717;color:#fff}
+.account-tab.active{
+  background:#1a1a1a;color:#fff;border-color:#424242;
+  box-shadow:inset 3px 0 #bdbdbd;
+}
+.account-tab-vivi,.account-tab-livin{border-style:solid;border-color:#404040;color:#d0d0d0}
+.account-tab-vivi.active,.account-tab-livin.active{
+  background:#202020;border-color:#777;color:#fff;box-shadow:inset 3px 0 #d0d0d0;
+}
+.overall-summary,.invest-history,.ledger-top,.livin-filter,.livin-total-footer{border-color:#252525}
+.summary-card,.history-item,.livin-entry{background:#0c0c0c;border-color:#282828}
+.summary-card span,.history-values span,.history-item-head small{color:#999}
+.summary-card strong,.history-values b,.history-item-head strong{color:#e8e8e8}
+.positive,.negative,.income-cell b,.expense-cell b,.livin-entry.is-positive strong,
+.livin-entry.is-negative strong,.livin-total-footer>div:first-child strong,
+.livin-total-footer>div:nth-child(2) strong,.livin-total-footer .livin-total-net.positive,
+.livin-total-footer .livin-total-net.negative{color:#e2e2e2}
+.ledger-table thead{background:#111}
+.ledger-table th{color:#aaa;border-color:#292929}
+.ledger-table td{border-color:#202020}
+.chat-messages{background-color:#000;background-image:radial-gradient(#111 .65px,transparent .65px)}
+.chat-bubble{background:#171717;border-color:#303030;color:#eee;box-shadow:none}
+.chat-row.user .chat-bubble{background:#222;border-color:#3a3a3a}
+.chat-row.assistant .chat-bubble{background:#111;border-color:#282828}
+.chat-bubble small{color:#999}
+.chat-title i{background:#c9c9c9}
+.chat-compose input,.livin-filter input{background:#111;color:#f4f4f4;border-color:#383838}
+.chat-compose input:focus,.livin-filter input:focus{border-color:#888;box-shadow:0 0 0 2px #ffffff12}
+.chat-compose button,.backup-button,.mobile-section-switch button[aria-pressed="true"]{
+  background:#292929;border:1px solid #555;color:#fff;
+}
+.chat-compose button:hover,.backup-button:hover{background:#393939}
+.mobile-section-switch{background:#080808;border-color:#292929}
+.mobile-section-switch button{color:#aaa}
+.mobile-section-switch button[aria-pressed="true"]{border-color:#666;background:#252525;color:#fff}
+.vivi-reset{background:#191919;border-color:#555;color:#e5e5e5}
+.vivi-reset:hover{background:#292929;border-color:#888}
+.vivi-reset:disabled{opacity:.4}
+.livin-filter input{color-scheme:dark}
+.toast{background:#262626;color:#fff;border:1px solid #444}
+::selection{background:#555;color:#fff}
