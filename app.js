@@ -972,7 +972,9 @@
     const offsetTop = viewport ? viewport.offsetTop : 0;
     document.documentElement.style.setProperty("--app-visible-height", Math.round(height) + "px");
     document.documentElement.style.setProperty("--app-visible-top", Math.round(offsetTop) + "px");
-    const keyboardOpen = window.innerWidth <= 760 && window.innerHeight - height > 120;
+    const fullHeight = Math.max(window.innerHeight || 0, window.screen?.height || 0);
+    const chatInputFocused = document.activeElement === $("#chatInput");
+    const keyboardOpen = window.innerWidth <= 760 && chatInputFocused && fullHeight - height > 120;
     document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
   }
   async function init() {
