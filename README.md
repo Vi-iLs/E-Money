@@ -28,6 +28,7 @@ Aplikasi pencatatan keuangan pribadi berbasis HTML, CSS, dan Vanilla JavaScript.
 - `01/12/2026 L +200-500` — catat dua angka L pada tanggal lengkap tersebut.
 - Tanggal ditulis di awal pesan dengan format `DD/MM` atau `DD/MM/YYYY`. Semua nominal dalam satu pesan memakai tanggal tersebut.
 - Tanpa awalan tanggal, aplikasi tetap menggunakan tanggal hari ini.
+- Saat tanggal lampau dipakai, jam yang dicatat tetap mengikuti jam input saat ini dalam WIB.
 - `bc +200-100-50+1000-70` — lima transaksi masuk/keluar secara berurutan.
 - `pemasukan Gaji BCA +220` — catat pemasukan dengan keterangan Gaji.
 - `pengeluaran Makan BRI -50` — catat pengeluaran dengan keterangan Makan.
