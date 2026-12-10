@@ -296,7 +296,6 @@
     $("#ledgerHead").innerHTML='<tr><th scope="col">TANGGAL</th><th scope="col">MANDIRI</th><th scope="col">V</th></tr>';
     $("#ledgerCount").textContent=rows.length+" hitungan dalam rentang · "+groups.length+" hari";
     $("#ledgerRows").innerHTML=rows.length?groups.map(group=>{
-      const totalInput=group.items.reduce((sum,row)=>sum+Number(row.item.inputAmount||0),0);
       const inputReminder=group.items.map(row=>formatViviInput(row.item.inputAmount)).join(" · ");
       const totalMandiri=group.items.reduce((sum,row)=>sum+Number(row.item.mandiriAmount||0),0);
       const totalVivi=group.items.reduce((sum,row)=>sum+Number(row.item.viviAmount||0),0);
