@@ -221,7 +221,8 @@
     }
     const normalizedName = normalizeText(name);
     const reserved = ["in", "invest", "v", "vivi", "l", "livin"];
-    if (reserved.includes(normalizedName)) {
+    const firstNamePart = normalizedName.split(" ")[0];
+    if (reserved.includes(normalizedName) || reserved.includes(firstNamePart)) {
       window.alert("Nama tersebut sudah digunakan oleh bagian IN, V, atau L. Gunakan nama rekening lain.");
       return;
     }
@@ -237,6 +238,7 @@
       createdAt: new Date().toISOString()
     };
     data.accounts ||= [];
+    const previousSelectedAccountId = data.ui.selectedAccountId;
     data.accounts.push(account);
     data.ui.selectedAccountId = account.id;
     try {
@@ -246,7 +248,7 @@
       toast("Rekening " + name + " berhasil ditambahkan.");
     } catch (error) {
       data.accounts = data.accounts.filter(item => item.id !== account.id);
-      data.ui.selectedAccountId = data.accounts[0]?.id || "acc_invest";
+      data.ui.selectedAccountId = previousSelectedAccountId || "acc_invest";
       throw error;
     }
   }
@@ -394,7 +396,7 @@
     const stored = data.chatLog || [];
     const messages = stored.length ? stored : [{
       role: "assistant",
-      text: "Pencatatan IN, V, dan L. Pilih rentang tanggal untuk membaca catatan. Contoh: 01/12 IN +220, 01/12 V +340, atau 01/12 L +200-500."
+      text: "Pencatatan IN, rekening tambahan, V, dan L. Pilih rentang tanggal untuk membaca catatan. Contoh: 01/12 IN +220, 01/12 BCA +220, 01/12 V +340, atau 01/12 L +200-500."
     }];
     $("#chatMessages").innerHTML = messages.map(item =>
       '<div class="chat-row ' + (item.role === "user" ? "user" : "assistant") + '"><div class="chat-bubble">' +
@@ -427,7 +429,7 @@
     setChatOpen(false);
     renderChat();
     await persist();
-    toast("Riwayat chatbot dihapus. Catatan IN, V, dan L tetap tersimpan.");
+    toast("Riwayat chatbot dihapus. Semua catatan rekening, V, dan L tetap tersimpan.");
   }
   function saveChatMessage(role, text) {
     data.chatLog ||= [];
