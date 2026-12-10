@@ -25,7 +25,7 @@
     const [y, m, d] = value.split("-").map(Number);
     return new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short" }).format(new Date(y, m - 1, d));
   };
-  const displayAccountName = account => account ? "IN" : "IN";
+  const displayAccountName = account => account ? (account.id === "acc_invest" ? "IN" : String(account.name || "REKENING")) : "IN";
   const isViviSelected = () => data?.ui?.selectedAccountId === "special:vivi";
   const isLivinSelected = () => data?.ui?.selectedAccountId === "special:livin";
   const selectedAccount = () => (isViviSelected() || isLivinSelected()) ? null : (data.accounts.find(account => account.id === data.ui.selectedAccountId) || data.accounts[0]);
@@ -189,13 +189,66 @@
   }
 
   function renderAccountTabs() {
-    const accounts = data.accounts.map(account =>
-      '<button class="account-tab ' + (account.id === data.ui.selectedAccountId ? "active" : "") + '" data-account="' + escapeHtml(account.id) + '">' +
-      escapeHtml(displayAccountName(account)) + '</button>'
-    ).join("");
+    const accounts = data.accounts.map(account => {
+      const isPrimary = account.id === "acc_invest";
+      const tabClass = isPrimary ? "account-tab account-tab-in" : "account-tab account-tab-extra";
+      return '<button class="' + tabClass + ' ' + (account.id === data.ui.selectedAccountId ? "active" : "") + '" data-account="' + escapeHtml(account.id) + '" title="' + escapeHtml(displayAccountName(account)) + '">' +
+        escapeHtml(displayAccountName(account)) + '</button>';
+    }).join("");
     const vivi = '<button class="account-tab account-tab-vivi ' + (isViviSelected() ? "active" : "") + '" data-account="special:vivi">V</button>';
     const livin = '<button class="account-tab account-tab-livin ' + (isLivinSelected() ? "active" : "") + '" data-account="special:livin">L</button>';
     $("#accountTabs").innerHTML = accounts + vivi + livin;
+  }
+
+  function openAddAccountModal() {
+    const modal = $("#accountModal");
+    modal.hidden = false;
+    $("#newAccountName").value = "";
+    $("#newAccountName").focus();
+  }
+
+  function closeAddAccountModal() {
+    $("#accountModal").hidden = true;
+    $("#newAccountName").value = "";
+  }
+
+  async function saveNewAccount(event) {
+    event.preventDefault();
+    const name = String($("#newAccountName").value || "").trim().replace(/\s+/g, " ");
+    if (name.length < 2 || name.length > 30) {
+      window.alert("Nama rekening harus terdiri dari 2 sampai 30 karakter.");
+      return;
+    }
+    const normalizedName = normalizeText(name);
+    const reserved = ["in", "invest", "v", "vivi", "l", "livin"];
+    if (reserved.includes(normalizedName)) {
+      window.alert("Nama tersebut sudah digunakan oleh bagian IN, V, atau L. Gunakan nama rekening lain.");
+      return;
+    }
+    if ((data.accounts || []).some(account => normalizeText(account.name) === normalizedName)) {
+      window.alert("Rekening dengan nama tersebut sudah ada.");
+      return;
+    }
+
+    const account = {
+      id: "acc_" + makeId(),
+      name,
+      type: "recorder",
+      createdAt: new Date().toISOString()
+    };
+    data.accounts ||= [];
+    data.accounts.push(account);
+    data.ui.selectedAccountId = account.id;
+    try {
+      await persist();
+      closeAddAccountModal();
+      renderAll();
+      toast("Rekening " + name + " berhasil ditambahkan.");
+    } catch (error) {
+      data.accounts = data.accounts.filter(item => item.id !== account.id);
+      data.ui.selectedAccountId = data.accounts[0]?.id || "acc_invest";
+      throw error;
+    }
   }
   function signedMoney(value) {
     const number = Number(value || 0);
@@ -256,11 +309,12 @@
     const incoming=entries.filter(x=>x.side==="income").reduce((sum,x)=>sum+x.amount,0);
     const outgoing=entries.filter(x=>x.side==="expense").reduce((sum,x)=>sum+x.amount,0);
     const net=incoming-outgoing;
-    $("#selectedAccountName").textContent="IN";
+    const accountLabel=displayAccountName(account);
+    $("#selectedAccountName").textContent=accountLabel;
     $("#selectedAccountBalance").textContent=signedMoney(net);
     $("#selectedAccountBalance").classList.remove("vivi-multi-total");setAmountTone($("#selectedAccountBalance"),net);
     $("#selectedBalanceLabel").textContent="Selisih rentang";
-    $("#periodLabel").textContent=entries.length+" catatan IN · "+rangeLabel;
+    $("#periodLabel").textContent=entries.length+" catatan "+accountLabel+" · "+rangeLabel;
     setRangeFooter(["MASUK","KELUAR","SELISIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);
     setAmountTone($("#rangeSummaryValue3"),net);
   }
@@ -334,7 +388,7 @@
           '<td><div class="flow-cell"><strong class="'+amountClass+'">'+escapeHtml(item.label)+'</strong></div></td>'+
           '<td class="amount-cell '+amountClass+'"><b>'+(incoming?"+":"−")+money(item.amount)+'</b><small>ID '+escapeHtml(id)+'</small></td></tr>';
       }).join("");
-    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan IN pada rentang tanggal ini.</td></tr>';
+    }).join(""):'<tr><td colspan="3" class="empty-row">Tidak ada catatan pada rekening ' + escapeHtml(displayAccountName(account)) + ' dalam rentang ini.</td></tr>';
   }
     function renderChat() {
     const stored = data.chatLog || [];
@@ -383,7 +437,8 @@
   function renderAll() { renderAccountTabs(); renderSummary(); renderLedger(); renderChat(); }
   function buildHelpText() {
     return [
-      "Bagian pencatatan: IN, V, dan L.",
+      "Bagian pencatatan: IN, rekening tambahan, V, dan L.",
+      "Tambah rekening melalui tombol Tambah Rekening. Setelah dipilih, gunakan nama rekening +220 atau cukup +220.",
       "IN +220 — catat pemasukan Rp220.000.",
       "IN -50 — catat pengeluaran Rp50.000.",
       "+220-50+100 saat bagian IN dipilih — simpan tiga catatan.",
@@ -790,7 +845,6 @@
     }
     if (!sequence.length) return "Perintah belum dikenali. Gunakan contoh bc +200-100 atau ketik bantuan.";
     const descriptionText = stripSignedAmountSequence(raw, sequence);
-    if (/\b(bca|bri|bc|br)\b/i.test(descriptionText)) return "Bagian BCA dan BRI sudah tidak aktif. Gunakan IN, V, atau L.";
     const mentions = findAccountMentions(descriptionText);
     const account = mentions.length ? mentions[0].account : selectedAccount();
     if (!account) return "Pilih rekening terlebih dahulu.";
@@ -812,7 +866,8 @@
     const net = sequence.reduce((sum, item) => sum + item.amount, 0);
     const incoming = sequence.filter(item => item.amount > 0).reduce((sum,item) => sum + item.amount,0);
     const outgoing = sequence.filter(item => item.amount < 0).reduce((sum,item) => sum + Math.abs(item.amount),0);
-    return createdTransactions.length + " catatan IN disimpan. Masuk: " + signedMoney(incoming) +
+    const accountLabel = displayAccountName(account);
+    return createdTransactions.length + " catatan " + accountLabel + " disimpan. Masuk: " + signedMoney(incoming) +
       " · Keluar: " + signedMoney(-outgoing) + " · Selisih: " + signedMoney(incoming - outgoing) + "." + dateNote;
 
   }
@@ -1010,6 +1065,21 @@
 
   function bindEvents() {
     $("#forceRefresh").addEventListener("click", forceRefreshApp);
+    $("#addAccountButton").addEventListener("click", openAddAccountModal);
+    $("#newAccountForm").addEventListener("submit", event => {
+      saveNewAccount(event).catch(error => {
+        console.error(error);
+        window.alert("Rekening gagal disimpan. Data sebelumnya tetap aman.");
+      });
+    });
+    $("#cancelAddAccount").addEventListener("click", closeAddAccountModal);
+    $("#closeAddAccount").addEventListener("click", closeAddAccountModal);
+    $("#accountModal").addEventListener("click", event => {
+      if (event.target === $("#accountModal")) closeAddAccountModal();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !$("#accountModal").hidden) closeAddAccountModal();
+    });
     document.addEventListener("click", event => {
       const account = event.target.closest("[data-account]");
       if (!account) return;
