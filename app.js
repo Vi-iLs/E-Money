@@ -265,7 +265,7 @@
     setAmountTone($("#rangeSummaryValue3"),net);
   }
   function renderLivinLedger(){
-    const entries=filteredEntries(data.livinEntries);
+    const entries=filteredEntries(data.livinEntries).reverse();
     const groups=groupEntriesByDate(entries,recordDate);
     $("#ledgerTable").classList.add("livin-table");
     $("#ledgerTable").classList.remove("vivi-table");
