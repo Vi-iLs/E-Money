@@ -1,21 +1,21 @@
 /* E-Money — clean responsive stylesheet rebuilt for current IN / V / L ledger markup. */
 :root{
-  color-scheme:dark;
-  --bg:#111612;
-  --header:#171f19;
-  --panel:#1a231d;
-  --panel-2:#202b23;
-  --panel-3:#253229;
-  --line:#34443a;
-  --line-soft:#2a382f;
-  --text:#edf4ef;
-  --muted:#9aa99f;
-  --muted-2:#77877d;
-  --green:#42d796;
-  --green-deep:#087d58;
-  --green-soft:#183d2e;
-  --red:#f17c73;
-  --blue:#a4a8ff;
+  color-scheme:light;
+  --bg:#F3F6FA;
+  --header:#FFFFFF;
+  --panel:#FFFFFF;
+  --panel-2:#F6F8FB;
+  --panel-3:#EEF3F8;
+  --line:#DCE4ED;
+  --line-soft:#E7EDF3;
+  --text:#172B43;
+  --muted:#687B91;
+  --muted-2:#8392A3;
+  --green:#16834A;
+  --green-deep:#155EA8;
+  --green-soft:#E8F1FB;
+  --red:#C83D48;
+  --blue:#5367C8;
   --radius:14px;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
   color:var(--text);
@@ -36,7 +36,7 @@ body{font-size:14px}
 button,input{font:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible{
-  outline:2px solid rgba(66,215,150,.85);
+  outline:2px solid rgba(21,94,168,.35);
   outline-offset:2px;
 }
 [hidden]{display:none!important}
@@ -81,11 +81,11 @@ button:focus-visible,input:focus-visible{
   border:1px solid rgba(105,231,166,.2);
   border-radius:10px;
   background:var(--green-deep);
-  color:#fff;
+  color:#FFFFFF;
   font-size:19px;
   font-weight:850;
 }
-.brand-mark:hover{background:#10966a}
+.brand-mark:hover{background:#0F4F90}
 .brand-mark:disabled{opacity:.65;cursor:wait}
 .brand strong{
   display:block;
@@ -119,15 +119,15 @@ button:focus-visible,input:focus-visible{
 .backup-button{
   min-height:35px;
   padding:0 13px;
-  border:1px solid #286348;
+  border:1px solid #B8D2EC;
   border-radius:9px;
-  background:#0c8059;
-  color:#fff;
+  background:#155EA8;
+  color:#FFFFFF;
   font-size:11px;
   font-weight:750;
   white-space:nowrap;
 }
-.backup-button:hover{background:#10966a}
+.backup-button:hover{background:#0F4F90}
 
 /* Main desktop layout */
 .main-layout{
@@ -157,7 +157,7 @@ button:focus-visible,input:focus-visible{
 }
 .eyebrow{
   margin:0 0 5px;
-  color:#91a99a;
+  color:#63788E;
   font-size:9px;
   font-weight:850;
   letter-spacing:1.2px;
@@ -180,30 +180,30 @@ button:focus-visible,input:focus-visible{
   border:1px solid transparent;
   border-radius:9px;
   background:transparent;
-  color:#c1cec5;
+  color:#46596F;
   text-align:left;
   font-size:13px;
   font-weight:750;
 }
-.account-tab:hover{background:#222e26}
+.account-tab:hover{background:#F1F5F9}
 .account-tab.active{
-  border-color:#286348;
+  border-color:#B8D2EC;
   background:var(--green-soft);
-  color:#9be9c0;
+  color:#155EA8;
   box-shadow:inset 3px 0 var(--green);
 }
 .account-tab-vivi{color:#d4dfaa}
 .account-tab-vivi.active{
-  border-color:#637b3e;
-  background:#303d29;
-  color:#e0efa9;
+  border-color:#C7D9E9;
+  background:#EDF4FA;
+  color:#1C4F7C;
   box-shadow:inset 3px 0 #b8d575;
 }
-.account-tab-livin{color:#c6c8f3}
+.account-tab-livin{color:#5266B8}
 .account-tab-livin.active{
-  border-color:#555aa0;
-  background:#292b4b;
-  color:#e0e1ff;
+  border-color:#C8D0EF;
+  background:#F0F1FB;
+  color:#34458E;
   box-shadow:inset 3px 0 var(--blue);
 }
 .side-footer{
@@ -272,14 +272,14 @@ button:focus-visible,input:focus-visible{
   min-height:25px;
   margin-top:4px;
   padding:0 9px;
-  border:1px solid #79443e;
+  border:1px solid #D9AEB3;
   border-radius:7px;
-  background:#3a2421;
-  color:#ffaaa1;
+  background:#FCEBED;
+  color:#B8323D;
   font-size:9px;
   font-weight:800;
 }
-.vivi-reset:hover{background:#4a2a26}
+.vivi-reset:hover{background:#F8DFE2}
 .vivi-reset:disabled{opacity:.4;cursor:not-allowed}
 
 /* Date filter: two independent equal columns with a real gutter.
@@ -293,7 +293,7 @@ button:focus-visible,input:focus-visible{
   min-width:0;
   padding:9px 14px 10px;
   border-bottom:1px solid var(--line);
-  background:#171f19;
+  background:#FFFFFF;
 }
 .date-range-filter label{
   display:block;
@@ -319,11 +319,11 @@ button:focus-visible,input:focus-visible{
   margin:0;
   padding:0 5px;
   box-sizing:border-box;
-  border:1px solid #405247;
+  border:1px solid #C7D2DE;
   border-radius:8px;
-  background:#202b23;
-  color:#f0f6f1;
-  color-scheme:dark;
+  background:#F6F8FB;
+  color:#172B43;
+  color-scheme:light;
   font-size:15px;
   line-height:normal;
   font-weight:600;
@@ -342,8 +342,8 @@ button:focus-visible,input:focus-visible{
 }
 .date-range-filter input[type="date"]:focus{
   outline:none;
-  border-color:#35bd82;
-  box-shadow:0 0 0 2px rgba(66,215,150,.13);
+  border-color:#3685C7;
+  box-shadow:0 0 0 2px rgba(21,94,168,.12);
 }
 
 /* Table counter and ledger header */
@@ -358,7 +358,7 @@ button:focus-visible,input:focus-visible{
   border-bottom:1px solid var(--line-soft);
 }
 .ledger-count-row strong{
-  color:#e6eee8;
+  color:#1E344D;
   font-size:11px;
   font-weight:750;
 }
@@ -386,7 +386,7 @@ button:focus-visible,input:focus-visible{
   position:sticky;
   top:0;
   z-index:2;
-  background:#243128;
+  background:#E8EEF5;
 }
 .ledger-table th{
   height:31px;
@@ -411,13 +411,13 @@ button:focus-visible,input:focus-visible{
   vertical-align:middle;
 }
 .ledger-table tbody tr:hover td{background:rgba(255,255,255,.018)}
-.ledger-table tbody tr:has(> .ledger-date-cell) td{border-top:1px solid #394a3e}
+.ledger-table tbody tr:has(> .ledger-date-cell) td{border-top:1px solid #E5EBF2}
 .ledger-table tbody tr:first-child td{border-top:0}
 .ledger-table td.ledger-date-cell{
   width:22%;
   padding:3px 3px;
   border-right:1px solid var(--line);
-  background:#17211a;
+  background:#F4F7FB;
   text-align:center;
   vertical-align:middle;
 }
@@ -467,13 +467,13 @@ button:focus-visible,input:focus-visible{
 }
 .flow-cell strong{
   overflow-wrap:anywhere;
-  color:#e0e9e2;
+  color:#344A62;
   font-size:10px;
   line-height:1.15;
   font-weight:650;
 }
 .flow-cell b{
-  color:#eff6f0;
+  color:#172B43;
   font-size:10px;
   line-height:1.1;
   font-weight:850;
@@ -510,7 +510,7 @@ button:focus-visible,input:focus-visible{
 .ledger-table.vivi-table .ledger-date-input{
   display:block;
   max-width:100%;
-  color:#9aa99f;
+  color:#687B91;
   font-size:8px;
   line-height:1.05;
   font-weight:700;
@@ -540,7 +540,7 @@ button:focus-visible,input:focus-visible{
   gap:8px;
   padding:9px 13px;
   border-top:1px solid var(--line);
-  background:#171f19;
+  background:#FFFFFF;
 }
 .range-summary-footer>div{
   display:flex;
@@ -567,7 +567,7 @@ button:focus-visible,input:focus-visible{
 }
 .range-summary-footer>div:first-child strong{color:var(--green)}
 .range-summary-footer>div:nth-child(2) strong{color:var(--red)}
-.range-summary-footer>div:nth-child(3) strong{color:#eaf2ec}
+.range-summary-footer>div:nth-child(3) strong{color:#20364E}
 .range-summary-footer strong.reminder-value{color:var(--muted)!important}
 .ledger-note{
   flex:0 0 auto;
@@ -592,8 +592,8 @@ button:focus-visible,input:focus-visible{
   border:1px solid #52dfa0;
   border-radius:50%;
   background:#087a55;
-  color:#fff;
-  box-shadow:0 8px 26px rgba(0,0,0,.4),0 0 0 5px rgba(53,206,138,.1);
+  color:#FFFFFF;
+  box-shadow:0 8px 26px rgba(28,48,72,.12),0 0 0 5px rgba(53,206,138,.1);
 }
 .chat-launcher:hover{background:#0b9667}
 .chat-launcher svg{width:25px;height:25px}
@@ -608,10 +608,10 @@ button:focus-visible,input:focus-visible{
   min-height:0;
   display:none;
   flex-direction:column;
-  border:1px solid #3b4a40;
+  border:1px solid #D5DFE9;
   border-radius:15px;
-  background:#19221c;
-  box-shadow:0 18px 52px rgba(0,0,0,.55);
+  background:#FFFFFF;
+  box-shadow:0 18px 52px rgba(28,48,72,.16);
   overflow:hidden;
 }
 .chat-panel.is-open{display:flex}
@@ -622,7 +622,7 @@ button:focus-visible,input:focus-visible{
   gap:10px;
   padding:0 12px;
   border-bottom:1px solid var(--line);
-  background:#1d2821;
+  background:#F7F9FC;
 }
 .assistant-avatar{
   width:34px;
@@ -632,7 +632,7 @@ button:focus-visible,input:focus-visible{
   place-items:center;
   border-radius:50%;
   background:var(--green-deep);
-  color:#fff;
+  color:#FFFFFF;
   font-size:15px;
   font-weight:850;
 }
@@ -671,8 +671,8 @@ button:focus-visible,input:focus-visible{
   place-items:center;
   border:1px solid #3a493f;
   border-radius:50%;
-  background:#202a23;
-  color:#d6e2d9;
+  background:#EDF2F7;
+  color:#40566C;
   font-size:22px;
   line-height:1;
 }
@@ -694,19 +694,19 @@ button:focus-visible,input:focus-visible{
 .chat-bubble{
   max-width:90%;
   padding:9px 11px 7px;
-  border:1px solid #34463a;
+  border:1px solid #DAE3EC;
   border-radius:12px 12px 12px 4px;
-  background:#222e26;
-  color:#eaf2ec;
+  background:#F1F5F9;
+  color:#20364E;
   font-size:12px;
   line-height:1.45;
   overflow-wrap:anywhere;
 }
 .chat-row.user .chat-bubble{
-  border-color:#286348;
+  border-color:#B8D2EC;
   border-radius:12px 12px 4px 12px;
-  background:#174b35;
-  color:#fff;
+  background:#155EA8;
+  color:#FFFFFF;
 }
 .chat-bubble small{
   display:block;
@@ -719,7 +719,7 @@ button:focus-visible,input:focus-visible{
   flex:0 0 auto;
   padding:9px 10px max(9px,env(safe-area-inset-bottom));
   border-top:1px solid var(--line);
-  background:#1d2821;
+  background:#F7F9FC;
 }
 .chat-compose{
   display:flex;
@@ -732,10 +732,10 @@ button:focus-visible,input:focus-visible{
   min-width:0;
   height:42px;
   padding:0 12px;
-  border:1px solid #405247;
+  border:1px solid #C7D2DE;
   border-radius:22px;
   outline:none;
-  background:#121a15;
+  background:#FFFFFF;
   color:var(--text);
   font-size:16px;
 }
@@ -746,7 +746,7 @@ button:focus-visible,input:focus-visible{
   border:0;
   border-radius:50%;
   background:var(--green-deep);
-  color:#fff;
+  color:#FFFFFF;
   font-size:15px;
 }
 .chat-hint{
@@ -768,11 +768,11 @@ button:focus-visible,input:focus-visible{
 }
 .toast{
   padding:10px 13px;
-  border:1px solid #3c624c;
+  border:1px solid #C9D9E8;
   border-radius:10px;
-  background:#174b35;
-  color:#fff;
-  box-shadow:0 8px 24px rgba(0,0,0,.35);
+  background:#155EA8;
+  color:#FFFFFF;
+  box-shadow:0 8px 24px rgba(28,48,72,.12);
   font-size:11px;
   line-height:1.35;
 }
@@ -1067,4 +1067,4 @@ button:focus-visible,input:focus-visible{
     overscroll-behavior:contain;
   }
 }
-::selection{background:#176b4b;color:#fff}
+::selection{background:#DCEBFA;color:#173E66}
