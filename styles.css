@@ -192,12 +192,12 @@ button:focus-visible,input:focus-visible{
   color:#155EA8;
   box-shadow:inset 3px 0 var(--green);
 }
-.account-tab-vivi{color:#d4dfaa}
+.account-tab-vivi{color:#52683B}
 .account-tab-vivi.active{
   border-color:#C7D9E9;
   background:#EDF4FA;
   color:#1C4F7C;
-  box-shadow:inset 3px 0 #b8d575;
+  box-shadow:inset 3px 0 #B6C8A0;
 }
 .account-tab-livin{color:#5266B8}
 .account-tab-livin.active{
@@ -261,7 +261,7 @@ button:focus-visible,input:focus-visible{
 .selected-balance strong{
   display:block;
   max-width:100%;
-  color:#e9f4ed;
+  color:#172B43;
   font-size:15px;
   line-height:1.15;
   font-weight:850;
@@ -304,7 +304,7 @@ button:focus-visible,input:focus-visible{
 .date-range-filter label span{
   display:block;
   margin:0 0 5px;
-  color:#adbbb2;
+  color:#63788E;
   font-size:9px;
   line-height:1.1;
   font-weight:850;
@@ -374,7 +374,7 @@ button:focus-visible,input:focus-visible{
   overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
   scrollbar-width:thin;
-  scrollbar-color:#46564b transparent;
+  scrollbar-color:#C8D2DD transparent;
 }
 .ledger-table{
   width:100%;
@@ -392,7 +392,7 @@ button:focus-visible,input:focus-visible{
   height:31px;
   padding:0 9px;
   border-bottom:1px solid var(--line);
-  color:#adbbb2;
+  color:#63788E;
   text-align:left;
   font-size:9px;
   line-height:1.1;
@@ -434,7 +434,7 @@ button:focus-visible,input:focus-visible{
 .ledger-date-summary span{
   display:block;
   max-width:100%;
-  color:#aab9ae;
+  color:#63788E;
   font-size:10px;
   line-height:1.1;
   font-weight:750;
@@ -444,7 +444,7 @@ button:focus-visible,input:focus-visible{
 .ledger-date-summary b{
   display:block;
   max-width:100%;
-  color:#edf5ef;
+  color:#172B43;
   font-size:10px;
   line-height:1.1;
   font-weight:850;
@@ -518,7 +518,7 @@ button:focus-visible,input:focus-visible{
   overflow-wrap:anywhere;
 }
 .ledger-table.vivi-table .ledger-date-total{
-  color:#c4d0c8;
+  color:#687B91;
   font-size:9px;
   line-height:1.05;
   font-weight:850;
@@ -589,13 +589,13 @@ button:focus-visible,input:focus-visible{
   height:56px;
   display:grid;
   place-items:center;
-  border:1px solid #52dfa0;
+  border:1px solid #B7D5EC;
   border-radius:50%;
-  background:#087a55;
+  background:#155EA8;
   color:#FFFFFF;
   box-shadow:0 8px 26px rgba(28,48,72,.12),0 0 0 5px rgba(53,206,138,.1);
 }
-.chat-launcher:hover{background:#0b9667}
+.chat-launcher:hover{background:#0F4F90}
 .chat-launcher svg{width:25px;height:25px}
 .chat-panel{
   position:fixed;
@@ -711,7 +711,7 @@ button:focus-visible,input:focus-visible{
 .chat-bubble small{
   display:block;
   margin-top:4px;
-  color:#a8b7ad;
+  color:#72849A;
   font-size:8px;
   text-align:right;
 }
@@ -780,7 +780,7 @@ button:focus-visible,input:focus-visible{
   max-width:560px;
   margin:12vh auto;
   padding:24px;
-  color:#e5eee7;
+  color:#172B43;
   font-family:system-ui,sans-serif;
 }
 
@@ -849,7 +849,7 @@ button:focus-visible,input:focus-visible{
     min-height:36px;
     justify-content:center;
     padding:0 6px;
-    border:1px solid #303c34;
+    border:1px solid #DCE4ED;
     border-radius:8px;
     text-align:center;
     font-size:12px;
