@@ -1,4 +1,4 @@
-const CACHE_NAME = "e-money-v38";
+const CACHE_NAME = "e-money-v39";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)));
