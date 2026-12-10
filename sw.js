@@ -1,5 +1,5 @@
-const CACHE_NAME = "e-money-v42";
-const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icons/icon-192.jpg", "./icons/icon-512.jpg"];
+const CACHE_NAME = "e-money-v43";
+const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icons/icon-192.jpg", "./icons/icon-512.jpg", "./icons/apple-touch-icon.png", "./icons/favicon-32.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)));
   self.skipWaiting();
