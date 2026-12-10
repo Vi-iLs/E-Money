@@ -1068,3 +1068,102 @@ button:focus-visible,input:focus-visible{
   }
 }
 ::selection{background:#DCEBFA;color:#173E66}
+
+
+/* Contrast refinement: signed totals, V dual values, and stronger navy accents. */
+:root{
+  --green:#087D41;
+  --red:#C62836;
+  --green-deep:#173F67;
+  --blue:#294E8A;
+}
+.app-header{
+  border-bottom:2px solid #173F67;
+}
+.brand-mark{
+  border-color:#C3D3E4;
+}
+.backup-button{
+  border-color:#173F67;
+  background:#173F67;
+}
+.backup-button:hover{background:#102F4C}
+.ledger-top h1{color:#173F67}
+.account-tab.active{
+  border-color:#AFC3D8;
+  background:#E8F0F8;
+  color:#173F67;
+  box-shadow:inset 3px 0 #173F67;
+}
+.ledger-table thead{background:#173F67}
+.ledger-table th{
+  border-bottom-color:#102F4C;
+  color:#FFFFFF;
+}
+.range-summary-footer{
+  border-top:2px solid #173F67;
+  background:#F1F5F9;
+}
+.range-summary-footer strong.positive{color:var(--green)!important}
+.range-summary-footer strong.negative{color:var(--red)!important}
+.range-summary-footer>div:nth-child(3) strong.positive{color:var(--green)!important}
+.range-summary-footer>div:nth-child(3) strong.negative{color:var(--red)!important}
+.selected-balance{max-width:58%}
+.selected-balance strong.positive{color:var(--green)!important}
+.selected-balance strong.negative{color:var(--red)!important}
+.selected-balance strong.vivi-multi-total{
+  max-width:min(56vw,380px);
+  color:#173F67;
+  white-space:normal;
+  overflow-wrap:normal;
+  text-wrap:pretty;
+  line-height:1.22;
+}
+.range-summary-footer.vivi-summary{
+  grid-template-columns:minmax(0,.7fr) minmax(0,1.15fr) minmax(0,1.15fr);
+}
+.range-summary-footer.vivi-summary>div:nth-child(2) strong,
+.range-summary-footer.vivi-summary>div:nth-child(3) strong{
+  overflow:visible;
+  text-overflow:clip;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  font-size:10px;
+}
+.chat-header{
+  border-bottom-color:#102F4C;
+  background:#173F67;
+}
+.chat-title strong{color:#FFFFFF}
+.chat-title span{color:#D9E6F2}
+.chat-close{
+  border-color:#456788;
+  background:#244D73;
+  color:#FFFFFF;
+}
+@media(max-width:760px){
+  .selected-balance{max-width:58%}
+  .selected-balance strong.vivi-multi-total{
+    max-width:min(56vw,230px);
+    font-size:11px;
+    line-height:1.2;
+  }
+  .range-summary-footer.vivi-summary{
+    grid-template-columns:minmax(0,.65fr) minmax(0,1.2fr) minmax(0,1.2fr);
+    gap:5px;
+  }
+  .range-summary-footer.vivi-summary>div:nth-child(2) strong,
+  .range-summary-footer.vivi-summary>div:nth-child(3) strong{
+    font-size:9px;
+  }
+}
+@media(max-width:380px){
+  .selected-balance strong.vivi-multi-total{
+    max-width:min(55vw,185px);
+    font-size:10px;
+  }
+  .range-summary-footer.vivi-summary>div:nth-child(2) strong,
+  .range-summary-footer.vivi-summary>div:nth-child(3) strong{
+    font-size:8px;
+  }
+}
