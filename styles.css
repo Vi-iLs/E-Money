@@ -1114,7 +1114,7 @@ button:focus-visible,input:focus-visible{
 .selected-balance strong.vivi-multi-total{
   max-width:min(56vw,380px);
   color:#173F67;
-  white-space:normal;
+  white-space:pre-line;
   overflow-wrap:normal;
   text-wrap:pretty;
   line-height:1.22;
@@ -1166,4 +1166,53 @@ button:focus-visible,input:focus-visible{
   .range-summary-footer.vivi-summary>div:nth-child(3) strong{
     font-size:8px;
   }
+}
+
+
+/* Account identity colors, date-cell surface, and navy-tinted report footer. */
+.account-tab:not(.account-tab-vivi):not(.account-tab-livin){
+  color:#98515A;
+}
+.account-tab:not(.account-tab-vivi):not(.account-tab-livin):hover{
+  background:#F7EFF0;
+}
+.account-tab:not(.account-tab-vivi):not(.account-tab-livin).active{
+  border-color:#D9BEC2;
+  background:#F2E8E9;
+  color:#87434B;
+  box-shadow:inset 3px 0 #A45A63;
+}
+.account-tab-vivi{
+  color:#557458;
+}
+.account-tab-vivi.active{
+  border-color:#C6D7C7;
+  background:#E9F0E9;
+  color:#3E6847;
+  box-shadow:inset 3px 0 #64876B;
+}
+.account-tab-livin{
+  color:#98515A;
+}
+.account-tab-livin.active{
+  border-color:#D9BEC2;
+  background:#F2E8E9;
+  color:#87434B;
+  box-shadow:inset 3px 0 #A45A63;
+}
+.ledger-table td.ledger-date-cell{
+  background:#EAF0F6;
+}
+.range-summary-footer{
+  border-top:2px solid #173F67;
+  background:#E4EBF4;
+}
+.range-summary-footer span{
+  font-weight:950;
+}
+.ledger-table.vivi-table .ledger-date-total.positive{
+  color:var(--green)!important;
+}
+.ledger-table.vivi-table .ledger-date-total.negative{
+  color:var(--red)!important;
 }
