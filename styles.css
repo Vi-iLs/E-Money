@@ -1395,7 +1395,9 @@ button:focus-visible,input:focus-visible{
   outline:none;
   background:#FFFFFF;
   color:#172B43;
-  font:600 14px inherit;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:600;
 }
 .account-name-field input:focus{
   border-color:#345F8B;
