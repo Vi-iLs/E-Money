@@ -17,12 +17,18 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="brand">
-        <button class="brand-mark force-refresh" id="forceRefresh" type="button" title="Paksa muat ulang aplikasi" aria-label="Force reset cache E-Money">E</button>
+        <button class="brand-mark force-refresh" id="forceRefresh" type="button" title="Paksa muat ulang aplikasi" aria-label="Paksa muat ulang cache E-Money">
+          <img src="icons/apple-touch-icon.png" alt="" draggable="false">
+        </button>
         <span><strong>E-Money</strong><small>PERSONAL LEDGER</small></span>
       </div>
       <div class="header-actions">
         <span class="today-label" id="todayLabel"></span>
-        <button class="backup-button" id="exportBackup" type="button">↓ Backup</button>
+        <div class="backup-actions">
+          <button class="backup-button" id="exportBackup" type="button">↓ Backup</button>
+          <button class="restore-button" id="restoreBackup" type="button">↑ Pulihkan</button>
+          <input id="restoreBackupFile" type="file" accept=".json,application/json" hidden>
+        </div>
       </div>
     </header>
 
