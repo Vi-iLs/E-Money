@@ -1442,3 +1442,18 @@ button:focus-visible,input:focus-visible{
   .account-modal-head h2{font-size:17px}
   .account-name-field input{min-height:42px;font-size:16px}
 }
+
+
+/* Keep additional bank accounts in subdued navy, distinct from the red IN tab. */
+.account-tab:not(.account-tab-vivi):not(.account-tab-livin).account-tab-extra{
+  color:#536C8A;
+}
+.account-tab:not(.account-tab-vivi):not(.account-tab-livin).account-tab-extra:hover{
+  background:#EFF3F8;
+}
+.account-tab:not(.account-tab-vivi):not(.account-tab-livin).account-tab-extra.active{
+  border-color:#C4D1E0;
+  background:#E8EEF5;
+  color:#345474;
+  box-shadow:inset 3px 0 #536F91;
+}
