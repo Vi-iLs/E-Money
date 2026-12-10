@@ -205,7 +205,7 @@
     const units = Number(value || 0) / 1000;
     return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(units);
   }
-  function setRangeFooter(labels,values){for(let i=0;i<3;i++){ $("#rangeSummaryLabel"+(i+1)).textContent=labels[i];$("#rangeSummaryValue"+(i+1)).textContent=values[i];}}
+  function setRangeFooter(labels,values){for(let i=0;i<3;i++){ $("#rangeSummaryLabel"+(i+1)).textContent=labels[i];const value=$("#rangeSummaryValue"+(i+1));value.textContent=values[i];value.classList.remove("positive","negative");}}
   function setAmountTone(element,value){
     if(!element)return;
     const amount=Number(value||0);
