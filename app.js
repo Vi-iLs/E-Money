@@ -107,6 +107,128 @@
     found.forEach(item => { if (!unique.some(existing => existing.account.id === item.account.id)) unique.push(item); });
     return unique;
   }
+
+  function resolveManagedAccount(label) {
+    const wanted = normalizeText(label);
+    const exact = (data.accounts || []).filter(account => normalizeText(account.name) === wanted);
+    if (exact.length === 1) return { account: exact[0] };
+    if (exact.length > 1) return { reason: "ambiguous" };
+    const aliasMatches = (data.accounts || []).filter(account => accountAliases(account).includes(wanted));
+    if (aliasMatches.length === 1) return { account: aliasMatches[0] };
+    if (aliasMatches.length > 1) return { reason: "ambiguous" };
+    return { reason: "missing" };
+  }
+
+  async function deleteManagedAccount(label) {
+    const resolved = resolveManagedAccount(label);
+    if (!resolved.account) {
+      return resolved.reason === "ambiguous"
+        ? "Nama rekening tersebut cocok dengan lebih dari satu rekening. Gunakan nama lengkap."
+        : "Rekening " + label + " tidak ditemukan.";
+    }
+    const account = resolved.account;
+    if (account.id === "acc_invest" || account.type === "investment") {
+      return "Rekening IN adalah rekening utama dan tidak dapat dihapus.";
+    }
+    if (account.type !== "recorder") {
+      return "Bagian khusus tidak dapat dihapus melalui perintah rekening.";
+    }
+
+    const attached = (data.transactions || []).filter(item => item.accountId === account.id);
+    const confirmText = [
+      "Hapus rekening " + account.name + "?",
+      "",
+      attached.length + " catatan pemasukan/pengeluaran pada rekening ini juga akan dihapus permanen.",
+      "Catatan pada rekening lain serta data V dan L tidak akan berubah.",
+      "",
+      "Pastikan backup terbaru sudah disimpan sebelum melanjutkan."
+    ].join("\n");
+    if (!window.confirm(confirmText)) return "Penghapusan rekening " + account.name + " dibatalkan. Data tidak berubah.";
+
+    const previousAccounts = data.accounts.slice();
+    const previousTransactions = (data.transactions || []).slice();
+    const previousSelected = data.ui.selectedAccountId;
+    data.accounts = data.accounts.filter(item => item.id !== account.id);
+    data.transactions = (data.transactions || []).filter(item => item.accountId !== account.id);
+    if (previousSelected === account.id) data.ui.selectedAccountId = "acc_invest";
+
+    try {
+      await persist();
+      renderAll();
+      toast("Rekening " + account.name + " dan " + attached.length + " catatannya dihapus.");
+      return "Rekening " + account.name + " berhasil dihapus. " + attached.length + " catatan pada rekening itu ikut dihapus permanen. Rekening lain tetap aman.";
+    } catch (error) {
+      data.accounts = previousAccounts;
+      data.transactions = previousTransactions;
+      data.ui.selectedAccountId = previousSelected;
+      renderAll();
+      return "Gagal menghapus rekening karena penyimpanan bermasalah. Data sudah dikembalikan seperti semula.";
+    }
+  }
+
+  async function reorderManagedAccount(label, direction) {
+    const resolved = resolveManagedAccount(label);
+    if (!resolved.account) {
+      return resolved.reason === "ambiguous"
+        ? "Nama rekening tersebut cocok dengan lebih dari satu rekening. Gunakan nama lengkap."
+        : "Rekening " + label + " tidak ditemukan.";
+    }
+    const account = resolved.account;
+    if (account.id === "acc_invest" || account.type === "investment") {
+      return "Posisi IN tetap sebagai rekening utama dan tidak dapat dipindahkan.";
+    }
+    if (account.type !== "recorder") {
+      return "Bagian khusus V dan L tidak dapat diurutkan sebagai rekening tambahan.";
+    }
+
+    const previousAccounts = data.accounts.slice();
+    const primary = data.accounts.filter(item => item.id === "acc_invest");
+    const extras = data.accounts.filter(item => item.id !== "acc_invest");
+    const from = extras.findIndex(item => item.id === account.id);
+    if (from < 0) return "Rekening tidak ditemukan dalam urutan rekening tambahan.";
+
+    let to = from;
+    if (direction === "atas" || direction === "top" || direction === "pertama" || direction === "awal") to = 0;
+    else if (direction === "bawah" || direction === "bottom" || direction === "terakhir" || direction === "akhir") to = extras.length - 1;
+    else if (direction === "naik") to = Math.max(0, from - 1);
+    else if (direction === "turun") to = Math.min(extras.length - 1, from + 1);
+    else if (/^\d+$/.test(String(direction))) {
+      const position = Number(direction);
+      if (position < 1 || position > extras.length) {
+        return "Posisi harus antara 1 sampai " + extras.length + " (urutan rekening tambahan, setelah IN).";
+      }
+      to = position - 1;
+    }
+
+    if (from === to) return "Posisi " + account.name + " sudah sesuai. Tidak ada perubahan.";
+    const [moved] = extras.splice(from, 1);
+    extras.splice(to, 0, moved);
+    data.accounts = [...primary, ...extras];
+
+    try {
+      await persist();
+      renderAccountTabs();
+      return "Posisi rekening " + account.name + " berhasil diubah ke urutan " + (to + 1) +
+        " dari " + extras.length + " rekening tambahan. Semua transaksi tetap berada di rekening yang sama.";
+    } catch (error) {
+      data.accounts = previousAccounts;
+      renderAccountTabs();
+      return "Gagal mengubah posisi karena penyimpanan bermasalah. Urutan rekening dikembalikan seperti semula.";
+    }
+  }
+
+  async function handleAccountManagementCommand(raw) {
+    const text = String(raw || "").trim();
+    const deleteMatch = text.match(/^(?:hapus|delete)\s+(?:rekening|akun)\s+(.+)$/i);
+    if (deleteMatch) return await deleteManagedAccount(deleteMatch[1].trim());
+
+    const moveMatch = text.match(/^(?:(?:pindah|atur|ubah)\s+(?:posisi\s+)?rekening|urutkan\s+rekening)\s+(.+?)\s+ke\s+(atas|bawah|pertama|terakhir|awal|akhir|top|bottom|\d+)$/i);
+    if (moveMatch) return await reorderManagedAccount(moveMatch[1].trim(), moveMatch[2].toLowerCase());
+
+    const shortMoveMatch = text.match(/^(naikkan|turunkan)\s+rekening\s+(.+)$/i);
+    if (shortMoveMatch) return await reorderManagedAccount(shortMoveMatch[2].trim(), shortMoveMatch[1].toLowerCase() === "naikkan" ? "naik" : "turun");
+    return null;
+  }
   function jakartaDateKey(date) {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
     const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
@@ -441,6 +563,9 @@
     return [
       "Bagian pencatatan: IN, rekening tambahan, V, dan L.",
       "Tambah rekening melalui tombol Tambah Rekening. Setelah dipilih, gunakan nama rekening +220 atau cukup +220.",
+      "Hapus rekening tambahan: hapus rekening BCA. Aplikasi meminta konfirmasi dan menghapus catatan rekening itu juga.",
+      "Ubah urutan rekening: pindah posisi rekening BCA ke atas, ke bawah, atau ke 2. Bisa juga gunakan naikkan rekening BCA atau turunkan rekening BCA.",
+      "Mengubah posisi hanya mengubah letak tombol rekening; semua catatan tetap berada pada rekening yang sama. IN tetap di urutan utama.",
       "IN +220 — catat pemasukan Rp220.000.",
       "IN -50 — catat pengeluaran Rp50.000.",
       "+220-50+100 saat bagian IN dipilih — simpan tiga catatan.",
@@ -666,6 +791,8 @@
     let raw = String(rawInput || "").trim();
     if (!raw) return "Tulis perintah terlebih dahulu.";
     const normalizedCommand=normalizeText(raw);
+    const accountManagementResult = await handleAccountManagementCommand(raw);
+    if (accountManagementResult !== null) return accountManagementResult;
     if (/^(batal|cancel|cukup)$/.test(normalizedCommand) && data.chatFlow?.mode==="edit") {
       return await continueUniversalEdit(raw);
     }
