@@ -841,12 +841,120 @@
   }
 
   function exportData() {
-    const backup = { app: "E-Money", schemaVersion: 5, exportedAt: new Date().toISOString(), data: {
-      accounts: data.accounts, transactions: data.transactions, viviEntries: data.viviEntries || [], livinEntries: data.livinEntries || [], chatLog: data.chatLog || [], ui: data.ui || {}
-    } };
+    const backup = {
+      app: "E-Money",
+      schemaVersion: 5,
+      exportedAt: new Date().toISOString(),
+      data: { ...data, id: "main" }
+    };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob), link = document.createElement("a");
-    link.href = url; link.download = "e-money-backup-" + today() + ".json"; link.click(); URL.revokeObjectURL(url);
+    link.href = url; link.download = "e-money-backup-" + today() + ".json"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function writeRestoredSnapshot(snapshot) {
+    return new Promise((resolve, reject) => {
+      let transaction;
+      try {
+        transaction = db.transaction(STORE, "readwrite");
+        transaction.objectStore(STORE).put({ ...snapshot, id: "main" });
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("Gagal menyimpan data pemulihan."));
+      transaction.onabort = () => reject(transaction.error || new Error("Pemulihan dibatalkan oleh penyimpanan."));
+    });
+  }
+
+  function prepareBackupSnapshot(backup) {
+    if (!backup || backup.app !== "E-Money" || !backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) {
+      throw new Error("File bukan backup E-Money yang dikenali.");
+    }
+    const version = Number(backup.schemaVersion || 0);
+    if (version && (!Number.isInteger(version) || version < 1 || version > 5)) {
+      throw new Error("Versi backup tidak didukung oleh aplikasi ini.");
+    }
+
+    const source = backup.data;
+    if (!Array.isArray(source.accounts) || !Array.isArray(source.transactions)) {
+      throw new Error("Struktur backup tidak lengkap: data akun atau transaksi tidak ditemukan.");
+    }
+    for (const field of ["viviEntries", "livinEntries", "chatLog"]) {
+      if (source[field] !== undefined && !Array.isArray(source[field])) {
+        throw new Error("Bagian " + field + " pada backup tidak valid.");
+      }
+    }
+    if (source.ui !== undefined && (!source.ui || typeof source.ui !== "object" || Array.isArray(source.ui))) {
+      throw new Error("Pengaturan tampilan pada backup tidak valid.");
+    }
+    if (source.accounts.some(item => !item || typeof item !== "object" || typeof item.id !== "string")) {
+      throw new Error("Ada data akun yang tidak valid pada backup.");
+    }
+    if (source.transactions.some(item => !item || typeof item !== "object")) {
+      throw new Error("Ada data transaksi yang tidak valid pada backup.");
+    }
+
+    return {
+      ...source,
+      id: "main",
+      accounts: source.accounts,
+      transactions: source.transactions,
+      viviEntries: Array.isArray(source.viviEntries) ? source.viviEntries : [],
+      livinEntries: Array.isArray(source.livinEntries) ? source.livinEntries : [],
+      chatLog: Array.isArray(source.chatLog) ? source.chatLog : [],
+      ui: source.ui ? { ...source.ui } : { selectedAccountId: source.accounts[0]?.id || "acc_invest" }
+    };
+  }
+
+  async function restoreBackupFile(file) {
+    if (!file || !/\.json$/i.test(file.name || "")) {
+      throw new Error("Pilih file backup E-Money dengan ekstensi .json.");
+    }
+    const raw = await file.text();
+    if (!raw.trim()) throw new Error("File backup kosong.");
+
+    let backup;
+    try {
+      backup = JSON.parse(raw);
+    } catch {
+      throw new Error("Isi file bukan JSON yang valid.");
+    }
+
+    const snapshot = prepareBackupSnapshot(backup);
+    const exportedAt = backup.exportedAt ? new Date(backup.exportedAt) : null;
+    const exportLabel = exportedAt && !Number.isNaN(exportedAt.getTime())
+      ? exportedAt.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })
+      : "tanggal tidak tercatat";
+    const currentCounts = {
+      in: (data.transactions || []).length,
+      v: (data.viviEntries || []).length,
+      l: (data.livinEntries || []).length
+    };
+    const restoreCounts = {
+      in: snapshot.transactions.length,
+      v: snapshot.viviEntries.length,
+      l: snapshot.livinEntries.length
+    };
+    const message = [
+      "Pulihkan data dari backup ini?",
+      "",
+      "Backup: " + exportLabel,
+      "Isi backup: IN " + restoreCounts.in + " · V " + restoreCounts.v + " · L " + restoreCounts.l,
+      "Data perangkat sekarang: IN " + currentCounts.in + " · V " + currentCounts.v + " · L " + currentCounts.l,
+      "",
+      "Semua data lokal sekarang akan DIGANTI dengan isi backup. Proses hanya dilanjutkan setelah Anda menyetujui."
+    ].join("\n");
+    if (!window.confirm(message)) return false;
+
+    await writeRestoredSnapshot(snapshot);
+    data = snapshot;
+    chatGeneration++;
+    renderAll();
+    toast("Backup berhasil dipulihkan. Data IN, V, dan L sudah dimuat.");
+    return true;
   }
   function openDatabase() {
     return new Promise((resolve, reject) => {
@@ -940,7 +1048,20 @@
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && chatOpen) closeChat();
     });
-    $("#exportBackup").addEventListener("click", () => { exportData(); toast("Backup JSON dibuat."); });
+    $("#exportBackup").addEventListener("click", () => { exportData(); toast("Backup JSON dibuat. Simpan file di tempat aman."); });
+    $("#restoreBackup").addEventListener("click", () => $("#restoreBackupFile").click());
+    $("#restoreBackupFile").addEventListener("change", async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        await restoreBackupFile(file);
+      } catch (error) {
+        console.error(error);
+        window.alert("Backup tidak dapat dipulihkan: " + error.message + "\\nData pada perangkat ini tetap tidak diubah.");
+      } finally {
+        event.target.value = "";
+      }
+    });
     $("#chatInput").addEventListener("focus", syncVisibleViewport);
     $("#chatInput").addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("#chatForm").requestSubmit(); }
