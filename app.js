@@ -1168,28 +1168,93 @@
     const el = document.createElement("div"); el.className = "toast"; el.textContent = message;
     $("#toastRegion").append(el); setTimeout(() => el.remove(), 2800);
   }
+  function waitForWorkerActivation(worker) {
+    return new Promise((resolve, reject) => {
+      if (worker.state === "activated") return resolve();
+      if (worker.state === "redundant") return reject(new Error("Service Worker baru gagal diaktifkan."));
+      const checkState = () => {
+        if (worker.state === "activated") {
+          worker.removeEventListener("statechange", checkState);
+          resolve();
+        } else if (worker.state === "redundant") {
+          worker.removeEventListener("statechange", checkState);
+          reject(new Error("Service Worker baru gagal diaktifkan."));
+        }
+      };
+      worker.addEventListener("statechange", checkState);
+    });
+  }
+
+  function waitForWorkerControl(worker) {
+    if (navigator.serviceWorker.controller === worker) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const finish = () => {
+        clearTimeout(timer);
+        navigator.serviceWorker.removeEventListener("controllerchange", checkControl);
+        if (navigator.serviceWorker.controller === worker) resolve();
+        else reject(new Error("Service Worker terbaru belum mengambil alih halaman."));
+      };
+      const checkControl = () => {
+        if (navigator.serviceWorker.controller === worker) finish();
+      };
+      const timer = setTimeout(finish, 10000);
+      navigator.serviceWorker.addEventListener("controllerchange", checkControl);
+      checkControl();
+    });
+  }
+
+  function refreshCacheThroughWorker(worker) {
+    return new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => {
+        channel.port1.close();
+        reject(new Error("Tidak ada jawaban dari Service Worker saat mengambil file terbaru."));
+      }, 30000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        channel.port1.close();
+        if (event.data && event.data.ok) resolve();
+        else reject(new Error((event.data && event.data.error) || "File terbaru gagal diambil."));
+      };
+      try {
+        worker.postMessage({ type: "FORCE_REFRESH" }, [channel.port2]);
+      } catch (error) {
+        clearTimeout(timer);
+        channel.port1.close();
+        reject(error);
+      }
+    });
+  }
+
   async function forceRefreshApp() {
     const button=$("#forceRefresh");
     if(button.disabled)return;
-    if(!window.confirm("Paksa muat ulang E-Money dan ambil cache terbaru? Semua catatan IN, V, dan L tetap tersimpan."))return;
+    if(!window.confirm("Ambil versi aplikasi terbaru dari GitHub Pages? Data IN, V, L, seluruh rekening, dan riwayat tetap disimpan. Proses ini tidak menghapus database atau catatan Anda."))return;
     button.disabled=true;
     try {
-      if("serviceWorker" in navigator){
-        const registration=await navigator.serviceWorker.getRegistration();
-        if(registration)await registration.unregister();
-      }
-      if("caches" in window){
-        const keys=await caches.keys();
-        await Promise.all(keys.filter(key=>key.toLowerCase().startsWith("e-money-")).map(key=>caches.delete(key)));
-      }
-      const url=new URL(window.location.href);
-      url.searchParams.set("_force",String(Date.now()));
-      url.hash="";
-      window.location.replace(url.toString());
+      if(!("serviceWorker" in navigator)) throw new Error("Browser ini tidak mendukung Service Worker.");
+      let registration = await navigator.serviceWorker.getRegistration();
+      if(!registration) registration = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
+
+      const previousActive = registration.active;
+      await registration.update();
+
+      const installingWorker = registration.installing || registration.waiting;
+      if(installingWorker) await waitForWorkerActivation(installingWorker);
+
+      const activeWorker = registration.active;
+      if(!activeWorker || activeWorker.state !== "activated") throw new Error("Service Worker terbaru belum aktif.");
+
+      // Jika worker berubah, file sudah diambil saat proses instalasi.
+      // Jika tidak berubah, minta worker aktif mengambil ulang seluruh aset.
+      if(activeWorker === previousActive) await refreshCacheThroughWorker(activeWorker);
+
+      await waitForWorkerControl(activeWorker);
+      window.location.reload();
     }catch(error){
-      console.error(error);
+      console.error("Force refresh gagal:", error);
       button.disabled=false;
-      toast("Force reset cache gagal. Coba muat ulang halaman secara manual.");
+      toast("Versi terbaru belum berhasil diambil. Data tetap aman; coba lagi saat koneksi stabil.");
     }
   }
 
