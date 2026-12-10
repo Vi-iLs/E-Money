@@ -206,6 +206,13 @@
     return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(units);
   }
   function setRangeFooter(labels,values){for(let i=0;i<3;i++){ $("#rangeSummaryLabel"+(i+1)).textContent=labels[i];$("#rangeSummaryValue"+(i+1)).textContent=values[i];}}
+  function setAmountTone(element,value){
+    if(!element)return;
+    const amount=Number(value||0);
+    element.classList.remove("positive","negative");
+    if(amount>0)element.classList.add("positive");
+    else if(amount<0)element.classList.add("negative");
+  }
   function getInvestmentLedgerRows(account) {
     if (!account) return [];
     return (data.transactions || [])
@@ -219,24 +226,29 @@
     function renderSummary(){
     syncDateRangeInputs();const range=getDateRange(),rangeLabel=formatShortDate(range.from)+" – "+formatShortDate(range.to);
     const resetVivi=$("#resetVivi"),resetLivin=$("#resetLivin");
+    $("#rangeSummaryFooter").classList.toggle("vivi-summary",isViviSelected());
     if(isLivinSelected()){
       const entries=filteredEntries(data.livinEntries),incoming=entries.filter(x=>Number(x.amount||0)>0).reduce((s,x)=>s+Number(x.amount||0),0);
       const outgoing=entries.filter(x=>Number(x.amount||0)<0).reduce((s,x)=>s+Math.abs(Number(x.amount||0)),0),net=incoming-outgoing;
       $("#selectedAccountName").textContent="L";$("#selectedAccountBalance").textContent=signedMoney(net);
+      $("#selectedAccountBalance").classList.remove("vivi-multi-total");setAmountTone($("#selectedAccountBalance"),net);
       $("#selectedBalanceLabel").textContent="Hasil bersih rentang";$("#periodLabel").textContent=entries.length+" catatan · "+rangeLabel;
       resetVivi.hidden=true;resetLivin.hidden=false;resetLivin.disabled=!(data.livinEntries||[]).length;
       $("#rangeSummaryValue1").classList.remove("reminder-value");
-      setRangeFooter(["MASUK","KELUAR","BERSIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);return;
+      setRangeFooter(["MASUK","KELUAR","BERSIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);
+      setAmountTone($("#rangeSummaryValue3"),net);return;
     }
     resetLivin.hidden=true;
     if(isViviSelected()){
       const entries=filteredEntries(data.viviEntries),input=entries.reduce((s,x)=>s+Number(x.inputAmount||0),0);
       const m=entries.reduce((s,x)=>s+Number(x.mandiriAmount||0),0),v=entries.reduce((s,x)=>s+Number(x.viviAmount||0),0);
-      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+" · V "+signedMoney(v);
+      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+" || V "+signedMoney(v);
+      $("#selectedAccountBalance").classList.add("vivi-multi-total");setAmountTone($("#selectedAccountBalance"),0);
       $("#selectedBalanceLabel").textContent="Total hasil rentang";$("#periodLabel").textContent=entries.length+" hitungan · "+rangeLabel;
       resetVivi.hidden=false;resetVivi.disabled=!(data.viviEntries||[]).length;
       $("#rangeSummaryValue1").classList.add("reminder-value");
-      setRangeFooter(["INPUT","MANDIRI","V"],[formatViviInput(input),signedMoney(m),signedMoney(v)]);return;
+      setRangeFooter(["INPUT","MANDIRI","V"],[formatViviInput(input),signedMoney(m),signedMoney(v)]);
+      setAmountTone($("#rangeSummaryValue2"),m);setAmountTone($("#rangeSummaryValue3"),v);return;
     }
     $("#rangeSummaryValue1").classList.remove("reminder-value");
     resetVivi.hidden=true;const account=selectedAccount();if(!account)return;
@@ -246,9 +258,11 @@
     const net=incoming-outgoing;
     $("#selectedAccountName").textContent="IN";
     $("#selectedAccountBalance").textContent=signedMoney(net);
+    $("#selectedAccountBalance").classList.remove("vivi-multi-total");setAmountTone($("#selectedAccountBalance"),net);
     $("#selectedBalanceLabel").textContent="Selisih rentang";
     $("#periodLabel").textContent=entries.length+" catatan IN · "+rangeLabel;
     setRangeFooter(["MASUK","KELUAR","SELISIH"],[signedMoney(incoming),signedMoney(-outgoing),signedMoney(net)]);
+    setAmountTone($("#rangeSummaryValue3"),net);
   }
   function renderLivinLedger(){
     const entries=filteredEntries(data.livinEntries);
