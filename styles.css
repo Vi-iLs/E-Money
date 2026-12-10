@@ -1192,13 +1192,16 @@ button:focus-visible,input:focus-visible{
   box-shadow:inset 3px 0 #64876B;
 }
 .account-tab-livin{
-  color:#98515A;
+  color:#536C8A;
+}
+.account-tab-livin:hover{
+  background:#EFF3F8;
 }
 .account-tab-livin.active{
-  border-color:#D9BEC2;
-  background:#F2E8E9;
-  color:#87434B;
-  box-shadow:inset 3px 0 #A45A63;
+  border-color:#C4D1E0;
+  background:#E8EEF5;
+  color:#345474;
+  box-shadow:inset 3px 0 #536F91;
 }
 .ledger-table td.ledger-date-cell{
   background:#EAF0F6;
