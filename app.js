@@ -242,7 +242,7 @@
     if(isViviSelected()){
       const entries=filteredEntries(data.viviEntries),input=entries.reduce((s,x)=>s+Number(x.inputAmount||0),0);
       const m=entries.reduce((s,x)=>s+Number(x.mandiriAmount||0),0),v=entries.reduce((s,x)=>s+Number(x.viviAmount||0),0);
-      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+"\\nV "+signedMoney(v);
+      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+"\nV "+signedMoney(v);
       $("#selectedAccountBalance").classList.add("vivi-multi-total");setAmountTone($("#selectedAccountBalance"),0);
       $("#selectedBalanceLabel").textContent="Total hasil rentang";$("#periodLabel").textContent=entries.length+" hitungan · "+rangeLabel;
       resetVivi.hidden=false;resetVivi.disabled=!(data.viviEntries||[]).length;
