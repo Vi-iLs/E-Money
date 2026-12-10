@@ -89,7 +89,7 @@ button:focus-visible,input:focus-visible{
 .brand-mark:disabled{opacity:.65;cursor:wait}
 .brand strong{
   display:block;
-  color:var(--green);
+  color:var(--green-deep);
   font-size:16px;
   line-height:1.1;
   font-weight:850;
@@ -593,7 +593,7 @@ button:focus-visible,input:focus-visible{
   border-radius:50%;
   background:#155EA8;
   color:#FFFFFF;
-  box-shadow:0 8px 26px rgba(28,48,72,.12),0 0 0 5px rgba(53,206,138,.1);
+  box-shadow:0 8px 26px rgba(28,48,72,.12),0 0 0 5px rgba(21,94,168,.08);
 }
 .chat-launcher:hover{background:#0F4F90}
 .chat-launcher svg{width:25px;height:25px}
@@ -669,7 +669,7 @@ button:focus-visible,input:focus-visible{
   flex:0 0 32px;
   display:grid;
   place-items:center;
-  border:1px solid #3a493f;
+  border:1px solid #DCE4ED;
   border-radius:50%;
   background:#EDF2F7;
   color:#40566C;
