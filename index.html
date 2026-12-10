@@ -36,6 +36,7 @@
       <aside class="left-sidebar panel">
         <div class="side-heading"><p class="eyebrow">PENCATATAN</p><h2>Pilih bagian</h2></div>
         <nav class="account-list" id="accountTabs" aria-label="Pilih bagian pencatatan"></nav>
+        <button class="add-account-button" id="addAccountButton" type="button"><span aria-hidden="true">＋</span> Tambah Rekening</button>
         <div class="side-footer"><small>Catatan tersimpan lokal di perangkat ini.</small></div>
       </aside>
       <section class="ledger-panel panel">
@@ -86,6 +87,28 @@
       <p class="chat-hint"><b>IN</b> investasi · <b>V</b> hitungan · <b>L</b> angka · <b>01/12</b> tanggal lampau</p>
     </div>
   </section>
+  <div class="account-modal-backdrop" id="accountModal" hidden>
+    <section class="account-modal panel" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+      <div class="account-modal-head">
+        <div>
+          <p class="eyebrow">REKENING BARU</p>
+          <h2 id="accountModalTitle">Tambah Rekening</h2>
+        </div>
+        <button class="account-modal-close" id="closeAddAccount" type="button" aria-label="Tutup">×</button>
+      </div>
+      <form id="newAccountForm">
+        <label class="account-name-field">
+          <span>Nama rekening</span>
+          <input id="newAccountName" type="text" minlength="2" maxlength="30" autocomplete="off" placeholder="Contoh: BCA, BRI, Mandiri" required>
+        </label>
+        <p class="account-modal-note">Rekening baru digunakan untuk mencatat pemasukan dan pengeluaran seperti IN. Data setiap rekening tetap terpisah.</p>
+        <div class="account-modal-actions">
+          <button class="account-cancel-button" id="cancelAddAccount" type="button">Batal</button>
+          <button class="account-save-button" type="submit">Tambah</button>
+        </div>
+      </form>
+    </section>
+  </div>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="app.js"></script>
   <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {}));</script>
