@@ -242,7 +242,7 @@
     if(isViviSelected()){
       const entries=filteredEntries(data.viviEntries),input=entries.reduce((s,x)=>s+Number(x.inputAmount||0),0);
       const m=entries.reduce((s,x)=>s+Number(x.mandiriAmount||0),0),v=entries.reduce((s,x)=>s+Number(x.viviAmount||0),0);
-      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+" || V "+signedMoney(v);
+      $("#selectedAccountName").textContent="V";$("#selectedAccountBalance").textContent="M "+signedMoney(m)+"\\nV "+signedMoney(v);
       $("#selectedAccountBalance").classList.add("vivi-multi-total");setAmountTone($("#selectedAccountBalance"),0);
       $("#selectedBalanceLabel").textContent="Total hasil rentang";$("#periodLabel").textContent=entries.length+" hitungan · "+rangeLabel;
       resetVivi.hidden=false;resetVivi.disabled=!(data.viviEntries||[]).length;
@@ -298,10 +298,13 @@
     $("#ledgerRows").innerHTML=rows.length?groups.map(group=>{
       const totalInput=group.items.reduce((sum,row)=>sum+Number(row.item.inputAmount||0),0);
       const inputReminder=group.items.map(row=>formatViviInput(row.item.inputAmount)).join(" · ");
-      const totalReminder=formatViviInput(totalInput);
+      const totalMandiri=group.items.reduce((sum,row)=>sum+Number(row.item.mandiriAmount||0),0);
+      const totalVivi=group.items.reduce((sum,row)=>sum+Number(row.item.viviAmount||0),0);
+      const totalResult=totalMandiri+totalVivi;
+      const totalResultClass=totalResult>0?"positive":totalResult<0?"negative":"";
       return group.items.map((row,index)=>{
         const item=row.item;
-        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><small class="ledger-date-input">'+escapeHtml(inputReminder)+'</small><span>'+formatShortDate(group.date)+'</span><b class="ledger-date-total">'+escapeHtml(totalReminder)+'</b></div></td>':"";
+        const dateCell=index===0?'<td class="ledger-date-cell" rowspan="'+group.items.length+'"><div class="ledger-date-summary"><small class="ledger-date-input">'+escapeHtml(inputReminder)+'</small><span>'+formatShortDate(group.date)+'</span><b class="ledger-date-total '+totalResultClass+'">'+signedMoney(totalResult)+'</b></div></td>':"";
         const mandiriAmount=Number(item.mandiriAmount||0),viviAmount=Number(item.viviAmount||0);
         const mandiriClass=mandiriAmount>0?"income-cell":mandiriAmount<0?"expense-cell":"";
         const viviClass=viviAmount>0?"income-cell":viviAmount<0?"expense-cell":"";
