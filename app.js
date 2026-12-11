@@ -147,9 +147,11 @@
 
     const previousAccounts = data.accounts.slice();
     const previousTransactions = (data.transactions || []).slice();
+    const previousOrder = [...getAccountTabOrder()];
     const previousSelected = data.ui.selectedAccountId;
     data.accounts = data.accounts.filter(item => item.id !== account.id);
     data.transactions = (data.transactions || []).filter(item => item.accountId !== account.id);
+    data.ui.accountOrder = previousOrder.filter(id => id !== account.id);
     if (previousSelected === account.id) data.ui.selectedAccountId = "acc_invest";
 
     try {
@@ -160,6 +162,7 @@
     } catch (error) {
       data.accounts = previousAccounts;
       data.transactions = previousTransactions;
+      data.ui.accountOrder = previousOrder;
       data.ui.selectedAccountId = previousSelected;
       renderAll();
       return "Gagal menghapus rekening karena penyimpanan bermasalah. Data sudah dikembalikan seperti semula.";
@@ -167,54 +170,7 @@
   }
 
   async function reorderManagedAccount(label, direction) {
-    const resolved = resolveManagedAccount(label);
-    if (!resolved.account) {
-      return resolved.reason === "ambiguous"
-        ? "Nama rekening tersebut cocok dengan lebih dari satu rekening. Gunakan nama lengkap."
-        : "Rekening " + label + " tidak ditemukan.";
-    }
-    const account = resolved.account;
-    if (account.id === "acc_invest" || account.type === "investment") {
-      return "Posisi IN tetap sebagai rekening utama dan tidak dapat dipindahkan.";
-    }
-    if (account.type !== "recorder") {
-      return "Bagian khusus V dan L tidak dapat diurutkan sebagai rekening tambahan.";
-    }
-
-    const previousAccounts = data.accounts.slice();
-    const primary = data.accounts.filter(item => item.id === "acc_invest");
-    const extras = data.accounts.filter(item => item.id !== "acc_invest");
-    const from = extras.findIndex(item => item.id === account.id);
-    if (from < 0) return "Rekening tidak ditemukan dalam urutan rekening tambahan.";
-
-    let to = from;
-    if (direction === "atas" || direction === "top" || direction === "pertama" || direction === "awal") to = 0;
-    else if (direction === "bawah" || direction === "bottom" || direction === "terakhir" || direction === "akhir") to = extras.length - 1;
-    else if (direction === "naik") to = Math.max(0, from - 1);
-    else if (direction === "turun") to = Math.min(extras.length - 1, from + 1);
-    else if (/^\d+$/.test(String(direction))) {
-      const position = Number(direction);
-      if (position < 1 || position > extras.length) {
-        return "Posisi harus antara 1 sampai " + extras.length + " (urutan rekening tambahan, setelah IN).";
-      }
-      to = position - 1;
-    }
-
-    if (from === to) return "Posisi " + account.name + " sudah sesuai. Tidak ada perubahan.";
-    const [moved] = extras.splice(from, 1);
-    extras.splice(to, 0, moved);
-    data.accounts = [...primary, ...extras];
-
-    try {
-      await persist();
-      renderAccountTabs();
-      return "Posisi rekening " + account.name + " berhasil diubah ke urutan " + (to + 1) +
-        " dari " + extras.length + " rekening tambahan. Semua transaksi tetap berada di rekening yang sama.";
-    } catch (error) {
-      data.accounts = previousAccounts;
-      renderAccountTabs();
-      return "Gagal mengubah posisi karena penyimpanan bermasalah. Urutan rekening dikembalikan seperti semula.";
-    }
+    return await reorderAccountTab(label,direction);
   }
 
   async function handleAccountManagementCommand(raw) {
@@ -229,6 +185,151 @@
     if (shortMoveMatch) return await reorderManagedAccount(shortMoveMatch[2].trim(), shortMoveMatch[1].toLowerCase() === "naikkan" ? "naik" : "turun");
     return null;
   }
+  function getAccountTabOrder(){
+    const available = [
+      ...(data.accounts || []).map(account => account.id),
+      "special:vivi",
+      "special:livin"
+    ];
+    const saved = Array.isArray(data.ui.accountOrder) ? data.ui.accountOrder : [];
+    const order = saved.filter((id,index) => available.includes(id) && saved.indexOf(id) === index);
+    available.forEach(id => { if(!order.includes(id)) order.push(id); });
+    data.ui.accountOrder = order;
+    return order;
+  }
+
+  function accountTabInfo(id){
+    if(id === "special:vivi") return {id,name:"V",className:"account-tab-vivi"};
+    if(id === "special:livin") return {id,name:"L",className:"account-tab-livin"};
+    const account = (data.accounts || []).find(item => item.id === id);
+    if(!account) return null;
+    return {
+      id,
+      name:displayAccountName(account),
+      className:account.id === "acc_invest" ? "account-tab-in" : "account-tab-extra"
+    };
+  }
+
+  let activeAccountDrag = null;
+  let suppressAccountClickUntil = 0;
+
+  function startAccountTabDrag(event){
+    const handle = event.target.closest("[data-drag-handle]");
+    const tab = handle && handle.closest("[data-account]");
+    if(!handle || !tab || event.button === 2) return;
+    event.preventDefault();
+    activeAccountDrag = {
+      pointerId:event.pointerId,
+      handle,
+      tab,
+      container:$("#accountTabs"),
+      startX:event.clientX,
+      startY:event.clientY,
+      moved:false,
+      previousOrder:[...getAccountTabOrder()]
+    };
+    try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+  }
+
+  function moveAccountTabDrag(event){
+    const drag = activeAccountDrag;
+    if(!drag || event.pointerId !== drag.pointerId) return;
+    const distance = Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY);
+    if(!drag.moved && distance < 6) return;
+    drag.moved = true;
+    event.preventDefault();
+    drag.tab.classList.add("is-dragging");
+    const targetNode = document.elementFromPoint(event.clientX,event.clientY);
+    const target = targetNode && targetNode.closest("[data-account]");
+    drag.container.querySelectorAll(".drop-before,.drop-after").forEach(item=>{
+      item.classList.remove("drop-before","drop-after");
+    });
+    if(!target || target === drag.tab || target.parentElement !== drag.container) return;
+    const rect = target.getBoundingClientRect();
+    const columns = getComputedStyle(drag.container).gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+    const horizontal = columns > 1;
+    const after = horizontal
+      ? event.clientX > rect.left + rect.width/2
+      : event.clientY > rect.top + rect.height/2;
+    target.classList.add(after ? "drop-after" : "drop-before");
+    if(after){
+      if(target.nextElementSibling !== drag.tab) drag.container.insertBefore(drag.tab,target.nextElementSibling);
+    }else{
+      if(drag.tab.nextElementSibling !== target) drag.container.insertBefore(drag.tab,target);
+    }
+  }
+
+  async function finishAccountTabDrag(event, cancelled = false){
+    const drag = activeAccountDrag;
+    if(!drag || event.pointerId !== drag.pointerId) return;
+    activeAccountDrag = null;
+    drag.tab.classList.remove("is-dragging");
+    drag.container.querySelectorAll(".drop-before,.drop-after").forEach(item=>{
+      item.classList.remove("drop-before","drop-after");
+    });
+    if(!drag.moved) return;
+    suppressAccountClickUntil = Date.now() + 500;
+    if(cancelled){
+      data.ui.accountOrder = drag.previousOrder;
+      renderAccountTabs();
+      return;
+    }
+    const nextOrder = [...drag.container.querySelectorAll("[data-account]")].map(item=>item.dataset.account);
+    data.ui.accountOrder = nextOrder;
+    try{
+      await persist();
+      renderAccountTabs();
+      toast("Urutan rekening berhasil disimpan.");
+    }catch(error){
+      console.error("Gagal menyimpan urutan rekening:",error);
+      data.ui.accountOrder = drag.previousOrder;
+      renderAccountTabs();
+      toast("Urutan gagal disimpan. Susunan sebelumnya dikembalikan.");
+    }
+  }
+
+  async function reorderAccountTab(label,direction){
+    const normalized = normalizeText(label);
+    let id = ["v","vivi"].includes(normalized) ? "special:vivi"
+      : ["l","livin"].includes(normalized) ? "special:livin" : null;
+    if(!id){
+      const resolved = resolveManagedAccount(label);
+      if(!resolved.account){
+        return resolved.reason === "ambiguous"
+          ? "Nama tersebut cocok dengan lebih dari satu rekening. Gunakan nama lengkap."
+          : "Rekening atau bagian " + label + " tidak ditemukan.";
+      }
+      id = resolved.account.id;
+    }
+    const previous = [...getAccountTabOrder()];
+    const order = [...previous];
+    const from = order.indexOf(id);
+    if(from < 0) return "Bagian tersebut tidak ditemukan dalam daftar.";
+    let to = from;
+    if(["atas","top","pertama","awal"].includes(direction)) to = 0;
+    else if(["bawah","bottom","terakhir","akhir"].includes(direction)) to = order.length-1;
+    else if(direction === "naik") to = Math.max(0,from-1);
+    else if(direction === "turun") to = Math.min(order.length-1,from+1);
+    else if(/^\d+$/.test(String(direction))){
+      const position=Number(direction);
+      if(position<1 || position>order.length) return "Posisi harus antara 1 sampai "+order.length+".";
+      to=position-1;
+    }
+    if(from===to) return "Posisi "+(accountTabInfo(id)?.name || label)+" sudah sesuai.";
+    const [moved]=order.splice(from,1);
+    order.splice(to,0,moved);
+    data.ui.accountOrder=order;
+    try{
+      await persist();
+      renderAccountTabs();
+      return "Posisi "+(accountTabInfo(id)?.name || label)+" berhasil dipindahkan ke urutan "+(to+1)+" dari "+order.length+". Isi semua catatan tetap berada di rekening yang sama.";
+    }catch(error){
+      data.ui.accountOrder=previous;
+      renderAccountTabs();
+      return "Gagal menyimpan urutan. Susunan sebelumnya dikembalikan.";
+    }
+  }
+
   function jakartaDateKey(date) {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
     const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
@@ -311,15 +412,17 @@
   }
 
   function renderAccountTabs() {
-    const accounts = data.accounts.map(account => {
-      const isPrimary = account.id === "acc_invest";
-      const tabClass = isPrimary ? "account-tab account-tab-in" : "account-tab account-tab-extra";
-      return '<button class="' + tabClass + ' ' + (account.id === data.ui.selectedAccountId ? "active" : "") + '" data-account="' + escapeHtml(account.id) + '" title="' + escapeHtml(displayAccountName(account)) + '">' +
-        escapeHtml(displayAccountName(account)) + '</button>';
+    const order = getAccountTabOrder();
+    $("#accountTabs").innerHTML = order.map(id => {
+      const item = accountTabInfo(id);
+      if(!item) return "";
+      const active = id === data.ui.selectedAccountId ? " active" : "";
+      return '<button type="button" class="account-tab ' + item.className + active + '" data-account="' + escapeHtml(id) +
+        '" title="' + escapeHtml(item.name) + '" aria-label="' + escapeHtml(item.name) + '">' +
+        '<span class="account-tab-label">' + escapeHtml(item.name) + '</span>' +
+        '<span class="account-drag-handle" data-drag-handle="true" aria-label="Geser untuk mengubah posisi ' + escapeHtml(item.name) +
+        '" title="Geser untuk mengubah posisi">⠿</span></button>';
     }).join("");
-    const vivi = '<button class="account-tab account-tab-vivi ' + (isViviSelected() ? "active" : "") + '" data-account="special:vivi">V</button>';
-    const livin = '<button class="account-tab account-tab-livin ' + (isLivinSelected() ? "active" : "") + '" data-account="special:livin">L</button>';
-    $("#accountTabs").innerHTML = accounts + vivi + livin;
   }
 
   function openAddAccountModal() {
@@ -361,7 +464,9 @@
     };
     data.accounts ||= [];
     const previousSelectedAccountId = data.ui.selectedAccountId;
+    const previousOrder = [...getAccountTabOrder()];
     data.accounts.push(account);
+    data.ui.accountOrder = [...previousOrder, account.id];
     data.ui.selectedAccountId = account.id;
     try {
       await persist();
@@ -370,6 +475,7 @@
       toast("Rekening " + name + " berhasil ditambahkan.");
     } catch (error) {
       data.accounts = data.accounts.filter(item => item.id !== account.id);
+      data.ui.accountOrder = previousOrder;
       data.ui.selectedAccountId = previousSelectedAccountId || "acc_invest";
       throw error;
     }
@@ -564,8 +670,8 @@
       "Bagian pencatatan: IN, rekening tambahan, V, dan L.",
       "Tambah rekening melalui tombol Tambah Rekening. Setelah dipilih, gunakan nama rekening +220 atau cukup +220.",
       "Hapus rekening tambahan: hapus rekening BCA. Aplikasi meminta konfirmasi dan menghapus catatan rekening itu juga.",
-      "Ubah urutan rekening: pindah posisi rekening BCA ke atas, ke bawah, atau ke 2. Bisa juga gunakan naikkan rekening BCA atau turunkan rekening BCA.",
-      "Mengubah posisi hanya mengubah letak tombol rekening; semua catatan tetap berada pada rekening yang sama. IN tetap di urutan utama.",
+      "Atur urutan: tekan dan geser ikon ⠿ pada rekening ke posisi yang diinginkan. Berlaku untuk IN, rekening tambahan, V, dan L.",
+      "Mengubah posisi hanya mengubah letak tombol; semua catatan tetap berada pada rekening yang sama. Tidak ada bagian yang dikunci posisinya.",
       "IN +220 — catat pemasukan Rp220.000.",
       "IN -50 — catat pengeluaran Rp50.000.",
       "+220-50+100 saat bagian IN dipilih — simpan tiga catatan.",
@@ -1305,9 +1411,19 @@
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && !$("#accountModal").hidden) closeAddAccountModal();
     });
+    const accountTabs = $("#accountTabs");
+    accountTabs.addEventListener("pointerdown", startAccountTabDrag);
+    document.addEventListener("pointermove", moveAccountTabDrag, {passive:false});
+    document.addEventListener("pointerup", event => { finishAccountTabDrag(event,false); });
+    document.addEventListener("pointercancel", event => { finishAccountTabDrag(event,true); });
     document.addEventListener("click", event => {
       const account = event.target.closest("[data-account]");
       if (!account) return;
+      if(Date.now() < suppressAccountClickUntil){
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       data.ui.selectedAccountId = account.dataset.account;
       persist().then(renderAll);
     });
@@ -1391,6 +1507,7 @@
       data.livinEntries ||= [];
       data.ui ||= { selectedAccountId: "acc_invest" };
       migrateToSimpleRecorder();
+      getAccountTabOrder();
       getDateRange();
       await persist();
       bindEvents();
