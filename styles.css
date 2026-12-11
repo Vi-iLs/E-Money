@@ -1522,3 +1522,132 @@ button:focus-visible,input:focus-visible{
     font-size:11px;
   }
 }
+
+
+/* v50 — Full-page vertical scrolling with a frozen account selector row.
+   The ledger itself grows naturally; horizontal scrolling is only used when
+   the account strip or a genuinely wide table needs it. */
+@media(max-width:760px){
+  html,body{
+    height:auto;
+    min-height:100%;
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+  .app-shell{
+    position:relative;
+    inset:auto;
+    width:100%;
+    height:auto;
+    min-height:100vh;
+    min-height:100dvh;
+    overflow:visible;
+  }
+  .main-layout{
+    flex:0 0 auto;
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+    width:100%;
+    min-height:0;
+    padding:7px;
+    overflow:visible;
+  }
+  .left-sidebar{
+    position:sticky;
+    top:0;
+    z-index:35;
+    display:flex;
+    flex:0 0 auto;
+    align-items:center;
+    gap:6px;
+    min-height:0;
+    padding:6px;
+    overflow:visible;
+    border-radius:11px;
+    background:#FFFFFF;
+    box-shadow:0 3px 10px rgba(23,43,67,.08);
+  }
+  .side-heading,.side-footer{display:none}
+  .account-list{
+    display:flex;
+    flex:1 1 auto;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:5px;
+    width:100%;
+    min-width:0;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+    touch-action:pan-x;
+  }
+  .account-tab{
+    flex:0 0 auto;
+    width:auto;
+    min-width:56px;
+    min-height:36px;
+    justify-content:space-between;
+    gap:3px;
+    padding:0 7px;
+    border:1px solid #DCE4ED;
+    border-radius:8px;
+    text-align:center;
+    font-size:11px;
+    white-space:nowrap;
+  }
+  .account-tab-label{max-width:110px}
+  .account-drag-handle{
+    flex:0 0 17px;
+    width:17px;
+    height:27px;
+    font-size:14px;
+  }
+  .add-account-button{
+    display:flex;
+    flex:0 0 auto;
+    width:auto;
+    min-height:36px;
+    margin:0;
+    padding:0 8px;
+    border-radius:8px;
+    font-size:9px;
+    white-space:nowrap;
+  }
+  .add-account-button span{font-size:14px}
+  .ledger-panel{
+    flex:0 0 auto;
+    display:flex;
+    min-height:0;
+    overflow:visible;
+    border-radius:11px;
+  }
+  .ledger-scroll{
+    flex:0 0 auto;
+    min-height:0;
+    overflow-x:auto;
+    overflow-y:visible;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .ledger-table{
+    width:100%;
+    min-width:100%;
+  }
+  .ledger-table thead{
+    position:static;
+    top:auto;
+    z-index:auto;
+  }
+}
+
+/* Keep the frozen account row usable on very narrow phones. */
+@media(max-width:380px){
+  .left-sidebar{gap:4px;padding:5px}
+  .account-list{gap:4px}
+  .account-tab{min-width:50px;padding:0 5px;font-size:10px}
+  .account-tab-label{max-width:86px}
+  .add-account-button{min-height:34px;padding:0 6px;font-size:8px}
+}
