@@ -1,9 +1,10 @@
-const CACHE_NAME = "e-money-v51";
+const CACHE_NAME = "e-money-v52";
 const APP_FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=51",
-  "./app.js?v=51",
+  "./styles.css?v=52",
+  "./app.js?v=52",
+  "./version.json",
   "./manifest.webmanifest",
   "./icons/icon-192.jpg",
   "./icons/icon-512.jpg",
