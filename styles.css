@@ -1651,3 +1651,72 @@ button:focus-visible,input:focus-visible{
   .account-tab-label{max-width:86px}
   .add-account-button{min-height:34px;padding:0 6px;font-size:8px}
 }
+
+
+/* v51 — No frozen areas; account selector wraps naturally at six columns. */
+@media(max-width:760px){
+  .left-sidebar{
+    position:static;
+    top:auto;
+    z-index:auto;
+    display:block;
+    overflow:visible;
+    box-shadow:none;
+  }
+  .account-list{
+    display:grid;
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    flex:none;
+    align-items:stretch;
+    gap:5px;
+    width:100%;
+    min-width:0;
+    overflow:visible;
+    overscroll-behavior: auto;
+    touch-action: auto;
+    scrollbar-width:auto;
+  }
+  .account-tab{
+    width:100%;
+    min-width:0;
+    min-height:35px;
+    justify-content:space-between;
+    gap:2px;
+    padding:0 4px;
+    overflow:hidden;
+    font-size:10px;
+    text-align:center;
+  }
+  .account-tab-label{
+    flex:1 1 auto;
+    min-width:0;
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:10px;
+  }
+  .account-drag-handle{
+    flex:0 0 13px;
+    width:13px;
+    height:25px;
+    font-size:12px;
+  }
+  .add-account-button{
+    display:flex;
+    width:100%;
+    min-height:32px;
+    margin:5px 0 0;
+    justify-content:center;
+  }
+}
+@media(max-width:380px){
+  .account-list{gap:4px}
+  .account-tab{min-height:33px;padding:0 2px}
+  .account-tab-label{font-size:9px}
+  .account-drag-handle{
+    flex-basis:11px;
+    width:11px;
+    font-size:11px;
+  }
+}
