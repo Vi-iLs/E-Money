@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const APP_VERSION = 52;
   const DB_NAME = "e-money-personal", DB_VERSION = 1, STORE = "appState";
   const DEFAULT_DATA = {
     id: "main",
@@ -668,6 +669,7 @@
   function buildHelpText() {
     return [
       "Bagian pencatatan: IN, rekening tambahan, V, dan L.",
+      "Cek versi aplikasi: ketik versi, cek versi, atau tanya versi.",
       "Tambah rekening melalui tombol Tambah Rekening. Setelah dipilih, gunakan nama rekening +220 atau cukup +220.",
       "Hapus rekening tambahan: hapus rekening BCA. Aplikasi meminta konfirmasi dan menghapus catatan rekening itu juga.",
       "Atur urutan: tekan dan geser ikon ⠿ pada rekening ke posisi yang diinginkan. Berlaku untuk IN, rekening tambahan, V, dan L.",
@@ -910,10 +912,70 @@
     return "Proses edit direset. Ketik edit untuk memulai lagi.";
   }
 
+
+  async function checkLatestAppVersion() {
+    const localVersion = APP_VERSION;
+    const url = "https://raw.githubusercontent.com/Vi-iLs/E-Money/main/version.json?check=" + Date.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        mode: "cors",
+        headers: { "Accept": "application/json" },
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("GitHub membalas HTTP " + response.status + ".");
+      const latest = await response.json();
+      const latestVersion = Number(latest && latest.version);
+      if (!latest || latest.app !== "E-Money" || !Number.isInteger(latestVersion) || latestVersion < 1) {
+        throw new Error("Informasi versi terbaru dari GitHub tidak valid.");
+      }
+
+      const localLabel = "v" + localVersion;
+      const latestLabel = latest.label || ("v" + latestVersion);
+      if (latestVersion > localVersion) {
+        return [
+          "Versi aplikasi yang sedang digunakan: " + localLabel + ".",
+          "Versi terbaru di GitHub: " + latestLabel + ".",
+          "Status: PEMBARUAN TERSEDIA.",
+          "Tekan tombol Force Refresh untuk mengambil versi terbaru. Data rekening dan transaksi tetap tersimpan."
+        ].join("\\n");
+      }
+      if (latestVersion === localVersion) {
+        return [
+          "Versi aplikasi yang sedang digunakan: " + localLabel + ".",
+          "Versi terbaru di GitHub: " + latestLabel + ".",
+          "Status: APLIKASI SUDAH TERBARU."
+        ].join("\\n");
+      }
+      return [
+        "Versi aplikasi yang sedang digunakan: " + localLabel + ".",
+        "Versi metadata GitHub: " + latestLabel + ".",
+        "Status: VERSI LOKAL LEBIH BARU DARI INFORMASI GITHUB.",
+        "Periksa kembali setelah repository dan hosting selesai diperbarui."
+      ].join("\\n");
+    } catch (error) {
+      const reason = error && error.name === "AbortError" ? "Pemeriksaan melewati batas waktu." : (error && error.message ? error.message : "Koneksi tidak tersedia.");
+      return [
+        "Versi aplikasi yang sedang digunakan: v" + localVersion + ".",
+        "Status versi terbaru: BELUM BISA DIPERIKSA.",
+        reason,
+        "Periksa koneksi internet lalu ketik 'versi' kembali."
+      ].join("\\n");
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async function runChatCommand(rawInput) {
     let raw = String(rawInput || "").trim();
     if (!raw) return "Tulis perintah terlebih dahulu.";
     const normalizedCommand=normalizeText(raw);
+    if (/^(?:versi|cek versi|tanya versi|versi aplikasi|cek versi aplikasi|cek pembaruan|cek update|apakah versi terbaru)$/.test(normalizedCommand)) {
+      return await checkLatestAppVersion();
+    }
     const accountManagementResult = await handleAccountManagementCommand(raw);
     if (accountManagementResult !== null) return accountManagementResult;
     if (/^(batal|cancel|cukup)$/.test(normalizedCommand) && data.chatFlow?.mode==="edit") {
