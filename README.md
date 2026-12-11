@@ -22,6 +22,12 @@ Aplikasi pencatatan lokal berbasis HTML, CSS, dan Vanilla JavaScript. Bagian akt
 
 Tanggal di awal pesan memakai format `DD/MM` atau `DD/MM/YYYY`. Semua nominal dalam satu pesan memakai tanggal tersebut. Tanpa awalan tanggal, aplikasi memakai tanggal hari ini. Jam pencatatan memakai waktu input dalam WIB.
 
+### Cek versi aplikasi
+
+- Ketik `versi`, `cek versi`, atau `tanya versi` pada chatbot.
+- Chatbot menampilkan versi yang sedang berjalan dan membandingkannya dengan `version.json` terbaru pada branch `main` di GitHub.
+- Pemeriksaan memerlukan koneksi internet.
+
 ## Filter tanggal
 
 - Filter **DARI** dan **SAMPAI** yang sama berlaku untuk IN, V, dan L.
