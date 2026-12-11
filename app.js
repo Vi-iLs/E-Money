@@ -577,8 +577,9 @@
       "Koreksi IN: koreksi transaksi terakhir nominal 250 atau keterangan Belanja.",
       "Ubah tanggal IN: koreksi transaksi [ID] tanggal 2026-12-01.",
       "Hapus catatan terbaru dari IN, V, atau L: hapus. Bot memilih yang paling baru dibuat.",
-      "Edit catatan: ketik edit, lalu ikuti pertanyaan tanggal, pilihan catatan, dan perubahan tanggal atau nominal.",
-      "Batalkan proses edit: batal.",
+      "Edit catatan pada bagian yang sedang dipilih: ketik edit, lalu ikuti pertanyaan tanggal, pilihan catatan, dan perubahan tanggal atau nominal.",
+      "Edit rekening tertentu: edit rekening BCA. Bisa juga ketik edit BCA setelah nama rekening dibuat.",
+      "Edit semua catatan: edit semua. Batalkan proses edit: batal.",
       "Nominal 220 berarti Rp220.000. Format 220.000 juga berarti Rp220.000.",
       "Koreksi catatan: E 04/12 +1850/+1850000. Nominal pada perintah E dibaca persis sebagai rupiah. Berlaku untuk IN, V, dan L."
     ].join("\n");
@@ -600,17 +601,26 @@
     if (target === "terakhir" || target === "last") return candidates[0];
     return candidates.find(tx => tx.id === target || String(tx.id).startsWith(target));
   }
-  function collectUniversalEntries(){
+  function collectUniversalEntries(scopeAccountId = null){
     const entries=[];
-    (data.transactions||[]).forEach(item=>{
-      if(item&&["income","expense"].includes(item.type))entries.push({kind:"IN",item});
-    });
-    (data.viviEntries||[]).forEach(item=>{
-      if(item&&item.id)entries.push({kind:"V",item});
-    });
-    (data.livinEntries||[]).forEach(item=>{
-      if(item&&item.id)entries.push({kind:"L",item});
-    });
+    const allScopes = !scopeAccountId || scopeAccountId === "all";
+    const includeTransactions = allScopes || !String(scopeAccountId).startsWith("special:");
+    if(includeTransactions){
+      (data.transactions||[]).forEach(item=>{
+        if(item&&["income","expense"].includes(item.type) &&
+          (allScopes || item.accountId === scopeAccountId)) entries.push({kind:"IN",item});
+      });
+    }
+    if(allScopes || scopeAccountId === "special:vivi"){
+      (data.viviEntries||[]).forEach(item=>{
+        if(item&&item.id)entries.push({kind:"V",item});
+      });
+    }
+    if(allScopes || scopeAccountId === "special:livin"){
+      (data.livinEntries||[]).forEach(item=>{
+        if(item&&item.id)entries.push({kind:"L",item});
+      });
+    }
     const timeOf=entry=>{
       const created=Date.parse(entry.item.createdAt||"");
       if(Number.isFinite(created))return created;
@@ -678,10 +688,17 @@
     if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day)return null;
     return year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
   }
-  async function beginUniversalEdit(){
-    data.chatFlow={mode:"edit",step:"date"};
+  function editScopeLabel(scopeAccountId){
+    if(scopeAccountId === "all") return "semua bagian (IN, rekening tambahan, V, dan L)";
+    if(scopeAccountId === "special:vivi") return "V";
+    if(scopeAccountId === "special:livin") return "L";
+    const account=data.accounts.find(item=>item.id===scopeAccountId);
+    return account ? displayAccountName(account) : "rekening yang dipilih";
+  }
+  async function beginUniversalEdit(scopeAccountId = data.ui.selectedAccountId){
+    data.chatFlow={mode:"edit",step:"date",scopeAccountId};
     await persist();
-    return "Baik, catatan mana yang ingin diedit?\nTanggal berapa? Gunakan DD/MM atau DD/MM/YYYY.\nContoh: 04/12/2026.\nKetik batal untuk membatalkan.";
+    return "Mode edit: "+editScopeLabel(scopeAccountId)+".\nTanggal berapa catatan yang ingin diedit? Gunakan DD/MM atau DD/MM/YYYY.\nContoh: 04/12/2026.\nKetik batal untuk membatalkan.";
   }
   async function continueUniversalEdit(raw){
     const flow=data.chatFlow;
@@ -696,9 +713,9 @@
     if(flow.step==="date"){
       const date=parseUniversalEditDate(answer);
       if(!date)return "Format tanggal belum valid. Masukkan DD/MM atau DD/MM/YYYY, contoh 04/12/2026.";
-      const candidates=collectUniversalEntries().filter(entry=>recordDate(entry.item)===date);
+      const candidates=collectUniversalEntries(flow.scopeAccountId).filter(entry=>recordDate(entry.item)===date);
       if(!candidates.length){
-        return "Tidak ditemukan catatan IN, V, atau L pada "+formatDate(date)+". Masukkan tanggal lain atau ketik batal.";
+        return "Tidak ditemukan catatan pada "+editScopeLabel(flow.scopeAccountId)+" tanggal "+formatDate(date)+". Periksa tanggal atau rekening yang dipilih, lalu coba lagi. Ketik batal untuk membatalkan.";
       }
       flow.date=date;
       flow.candidates=candidates.map(entry=>({kind:entry.kind,id:String(entry.item.id)}));
@@ -799,6 +816,19 @@
     if (/^(?:hapus|delete|batalkan)(?:\s+(?:(?:entry|catatan|transaksi)\s+)?(?:terakhir|last))?$/.test(normalizedCommand) ||
         /^(?:hapus|delete|batalkan)\s+(?:entry|catatan|transaksi)\s+.+$/.test(normalizedCommand)) {
       return await deleteUniversalEntry(raw);
+    }
+    const explicitEditAccount = raw.match(/^(?:edit|ubah|koreksi)\s+(?:rekening|akun)\s+(.+)$/i);
+    const shorthandEditAccount = raw.match(/^edit\s+(?!transaksi\b)(.+)$/i);
+    const editAccountMatch = explicitEditAccount || shorthandEditAccount;
+    if(editAccountMatch){
+      const label=editAccountMatch[1].trim();
+      const normalizedLabel=normalizeText(label);
+      if(normalizedLabel==="semua" || normalizedLabel==="seluruhnya") return await beginUniversalEdit("all");
+      if(["v","vivi"].includes(normalizedLabel)) return await beginUniversalEdit("special:vivi");
+      if(["l","livin"].includes(normalizedLabel)) return await beginUniversalEdit("special:livin");
+      const resolved=resolveManagedAccount(label);
+      if(resolved.account) return await beginUniversalEdit(resolved.account.id);
+      if(explicitEditAccount) return "Rekening " + label + " tidak ditemukan. Periksa nama rekening atau gunakan edit untuk bagian yang sedang dipilih.";
     }
     if (/^(edit|ubah|koreksi)$/.test(normalizedCommand)) return await beginUniversalEdit();
     if (data.chatFlow?.mode==="edit") return await continueUniversalEdit(raw);
