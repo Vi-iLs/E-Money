@@ -941,21 +941,21 @@
           "Versi terbaru di GitHub: " + latestLabel + ".",
           "Status: PEMBARUAN TERSEDIA.",
           "Tekan tombol Force Refresh untuk mengambil versi terbaru. Data rekening dan transaksi tetap tersimpan."
-        ].join("\\n");
+        ].join("\n");
       }
       if (latestVersion === localVersion) {
         return [
           "Versi aplikasi yang sedang digunakan: " + localLabel + ".",
           "Versi terbaru di GitHub: " + latestLabel + ".",
           "Status: APLIKASI SUDAH TERBARU."
-        ].join("\\n");
+        ].join("\n");
       }
       return [
         "Versi aplikasi yang sedang digunakan: " + localLabel + ".",
         "Versi metadata GitHub: " + latestLabel + ".",
         "Status: VERSI LOKAL LEBIH BARU DARI INFORMASI GITHUB.",
         "Periksa kembali setelah repository dan hosting selesai diperbarui."
-      ].join("\\n");
+      ].join("\n");
     } catch (error) {
       const reason = error && error.name === "AbortError" ? "Pemeriksaan melewati batas waktu." : (error && error.message ? error.message : "Koneksi tidak tersedia.");
       return [
@@ -963,7 +963,7 @@
         "Status versi terbaru: BELUM BISA DIPERIKSA.",
         reason,
         "Periksa koneksi internet lalu ketik 'versi' kembali."
-      ].join("\\n");
+      ].join("\n");
     } finally {
       clearTimeout(timeout);
     }
